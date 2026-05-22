@@ -1,0 +1,15 @@
+target
+pkg
+
+node_modules
+.DS_Store
+dist
+*.local
+
+.vscode
+
+junk
+.env
+.env.production
+
+a.txt*
