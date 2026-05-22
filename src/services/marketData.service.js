@@ -47,7 +47,7 @@ class MarketDataService {
 
     // Listen for ticker updates from server
     websocketService.on('ticker', (data) => {
-      console.log('[MarketData] Received ticker update:', data)
+      //console.log('[MarketData] Received ticker update:', data)
       // The data comes as { pair: "BTC/USD", data: {...} }
       const { pair: wsPair, data: rawData } = data
 
@@ -159,7 +159,7 @@ class MarketDataService {
    * Get ticker for a specific pair
    */
   async getTicker(pair) {
-    console.log('[MarketData] getTicker called for:', pair)
+    console.debug('[MarketData] getTicker called for:', pair)
 
     if (!this.isSupportedPair(pair)) {
       throw new Error(`Pair ${pair} is not supported`)
@@ -168,7 +168,7 @@ class MarketDataService {
     // If WebSocket is connected, request fresh data
     if (this.wsConnected) {
       try {
-        console.log('[MarketData] Requesting ticker via WebSocket for:', pair)
+        console.debug('[MarketData] Requesting ticker via WebSocket for:', pair)
         const wsPair = DISPLAY_TO_WS[pair]
         websocketService.send({ type: 'get_ticker', pair: wsPair })
 
@@ -177,7 +177,7 @@ class MarketDataService {
 
         const lastPrice = this.lastPrices.get(pair)
         if (lastPrice) {
-          console.log('[MarketData] Returning last known price for:', pair, lastPrice)
+          console.debug('[MarketData] Returning last known price for:', pair, lastPrice)
           return lastPrice
         }
       } catch (error) {

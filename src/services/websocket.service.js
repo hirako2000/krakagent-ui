@@ -19,19 +19,19 @@ class WebSocketService {
    */
   connect() {
     console.log('[WebSocket] Attempting to connect to ws://localhost:8080')
-    
+
     return new Promise((resolve, reject) => {
       this.ws = new WebSocket('ws://localhost:8080')
-      
+
       this.ws.onopen = () => {
         console.log('[WebSocket] ✅ Connected to server')
         this.isConnected = true
         this.reconnectAttempts = 0
         resolve()
       }
-      
+
       this.ws.onmessage = (event) => {
-        console.log('[WebSocket] Received:', event.data.substring(0, 200)) // Truncate long messages
+        console.debug('[WebSocket] Raw message received:', event.data) // Add this line
         try {
           const data = JSON.parse(event.data)
           this.handleMessage(data)
@@ -39,13 +39,13 @@ class WebSocketService {
           console.error('[WebSocket] Failed to parse message:', e)
         }
       }
-      
+
       this.ws.onerror = (error) => {
         console.error('[WebSocket] ❌ Error:', error)
         this.isConnected = false
         reject(error)
       }
-      
+
       this.ws.onclose = (event) => {
         console.log(`[WebSocket] Disconnected (code: ${event.code})`)
         this.isConnected = false
@@ -73,8 +73,10 @@ class WebSocketService {
    * @param {Object} data - Parsed message data
    */
   handleMessage(data) {
+    console.debug('[WebSocket] handleMessage called with data:', data)
     const { type, ...rest } = data
-    
+    console.debug('[WebSocket] Extracted type:', type, 'rest:', rest)
+
     // Handle request/response pattern for pending requests
     if (type === 'response' && rest.requestId && this.pendingRequests.has(rest.requestId)) {
       const { resolve, reject } = this.pendingRequests.get(rest.requestId)
@@ -86,7 +88,7 @@ class WebSocketService {
       }
       return
     }
-    
+
     // Emit to typed event handlers (new pattern for strategy events)
     if (this.eventHandlers.has(type)) {
       this.eventHandlers.get(type).forEach(handler => {
@@ -97,12 +99,12 @@ class WebSocketService {
         }
       })
     }
-    
+
     // Dispatch to legacy message handlers (backward compatibility)
     if (this.messageHandlers.has(type)) {
       this.messageHandlers.get(type).forEach(handler => handler(rest))
     }
-    
+
     // Also dispatch to wildcard handlers
     if (this.eventHandlers.has('*')) {
       this.eventHandlers.get('*').forEach(handler => {
@@ -129,7 +131,7 @@ class WebSocketService {
       }
       this.eventHandlers.get(type).push(handler)
     })
-    
+
     // Return unsubscribe function
     return () => {
       typeArray.forEach(type => {
@@ -156,7 +158,7 @@ class WebSocketService {
       }
       this.messageHandlers.get(type).push(handler)
     })
-    
+
     return () => {
       typeArray.forEach(type => {
         if (this.messageHandlers.has(type)) {
@@ -182,15 +184,15 @@ class WebSocketService {
       console.warn('[WebSocket] Not connected, message not sent')
       return
     }
-    
+
     if (waitForResponse) {
       const requestId = Date.now().toString() + Math.random().toString(36)
       const messageWithId = { ...message, requestId }
-      
+
       return new Promise((resolve, reject) => {
         this.pendingRequests.set(requestId, { resolve, reject })
         this.ws.send(JSON.stringify(messageWithId))
-        
+
         // Timeout after 30 seconds
         setTimeout(() => {
           if (this.pendingRequests.has(requestId)) {
@@ -200,7 +202,7 @@ class WebSocketService {
         }, 30000)
       })
     }
-    
+
     this.ws.send(JSON.stringify(message))
   }
 
