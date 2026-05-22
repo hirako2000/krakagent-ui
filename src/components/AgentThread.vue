@@ -7,41 +7,98 @@
           <span class="relative inline-flex rounded-full h-3 w-3 bg-indigo-500"></span>
         </span>
         <div>
-          <h2 class="text-sm font-semibold text-white">Agent Core Reasoning Thread</h2>
-          <p class="text-[10px] text-slate-500 font-mono">Loop frequency: 8 seconds (Scanning Orderbooks &amp; Tick Feeds)</p>
+          <h2 class="text-sm font-semibold text-white">Strategy Execution Thread</h2>
+          <p class="text-[10px] text-slate-500 font-mono">
+            {{ activeStrategies().length }} active strategy(ies) running
+          </p>
         </div>
       </div>
       <div class="flex items-center gap-2">
         <button 
-          @click="toggle" 
-          :class="['text-white text-xs cursor-pointer font-semibold py-1.5 px-3 rounded-lg transition-colors flex items-center gap-1.5', 
-                   isActive ? 'bg-indigo-600 hover:bg-indigo-500' : 'bg-emerald-600 hover:bg-emerald-500']">
+          @click="clearSteps" 
+          class="text-white text-xs cursor-pointer font-semibold py-1.5 px-3 rounded-lg transition-colors bg-slate-700 hover:bg-slate-600 flex items-center gap-1.5">
           <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <polygon points="5 3 19 12 5 21 5 3"></polygon>
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
           </svg>
-          <span>{{ isActive ? 'Pause Loop' : 'Start Loop' }}</span>
+          <span>Clear</span>
         </button>
       </div>
     </div>
 
-    <div ref="threadContainer" class="space-y-4 overflow-y-auto max-h-[350px] pr-2 text-xs font-sans min-h-[220px]">
-      <div v-for="step in reasoningSteps" :key="step.id" :class="['border-l-2 pl-4 py-1.5 transition-all duration-300', getBorderColor(step.color)]">
-        <div class="flex items-center justify-between">
-          <span :class="['font-mono font-semibold uppercase text-[10px]', getTextColor(step.color)]">{{ step.title }}</span>
+    <div ref="threadContainer" class="space-y-4 overflow-y-auto max-h-[450px] pr-2 text-xs font-sans min-h-[220px]">
+      <div 
+        v-for="step in reasoningSteps" 
+        :key="step.id" 
+        :class="['border-l-2 pl-4 py-2 transition-all duration-300', getBorderColor(step)]"
+      >
+        <div class="flex items-center justify-between mb-2">
+          <div class="flex items-center gap-2">
+            <span :class="['font-mono font-semibold uppercase text-[10px]', getTextColor(step)]">
+              {{ getTitle(step) }}
+            </span>
+            <span v-if="step.strategy" class="text-[9px] text-slate-600 font-mono bg-slate-900 px-1.5 py-0.5 rounded">
+              {{ step.strategy }}
+            </span>
+          </div>
           <span class="text-[10px] text-slate-500 font-mono">{{ step.timestamp }}</span>
         </div>
-        <p class="text-slate-300 mt-1 font-sans" v-html="step.content"></p>
-        <blockquote v-if="step.quote" class="text-slate-400 bg-slate-950/60 p-2.5 rounded border border-slate-800 font-sans italic mt-1.5">
-          {{ step.quote }}
-        </blockquote>
-        <div v-if="step.execution" class="flex items-center gap-2 mt-2 font-mono text-[10px]">
-          <span class="bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 px-1.5 py-0.5 rounded font-bold">EXECUTION SUCCESS</span>
-          <span class="text-slate-500">Order ID: {{ step.orderId }}</span>
+        
+        <!-- Display based on step type -->
+        <div class="space-y-1">
+          <!-- Strategy Start -->
+          <div v-if="step.type === 'strategy_start'" class="text-emerald-400">
+            ▶️ {{ step.description || 'No description' }}
+            <div class="text-slate-500 text-[10px]">Schedule: {{ step.schedule }}</div>
+          </div>
+          
+          <!-- Step Complete -->
+          <div v-else-if="step.type === 'step_complete'">
+            <div class="text-slate-300">
+              {{ step.status === 'success' ? '✅' : '❌' }} {{ step.description || 'Step completed' }}
+              <span v-if="step.status === 'success' && step.duration_ms" class="text-slate-500 ml-2">({{ step.duration_ms }}ms)</span>
+            </div>
+            <div v-if="step.error" class="text-rose-400 text-[11px] mt-1">
+              ⚠️ Error: {{ step.error }}
+            </div>
+          </div>
+          
+          <!-- Strategy Complete -->
+          <div v-else-if="step.type === 'strategy_complete'">
+            <div class="text-emerald-400">🏁 Strategy completed successfully</div>
+            <div v-if="step.total_duration_ms" class="text-slate-500 text-[10px]">Total duration: {{ step.total_duration_ms }}ms</div>
+          </div>
+          
+          <!-- Fallback -->
+          <div v-else class="text-slate-400">
+            Unknown event type: {{ step.type }}
+          </div>
+        </div>
+        
+        <!-- Expand/Collapse JSON Details Button -->
+        <div v-if="step.rawData" class="mt-2">
+          <button 
+            @click="toggleDetails(step.id)" 
+            class="text-[10px] text-slate-500 hover:text-slate-300 transition-colors flex items-center gap-1"
+          >
+            <svg v-if="!step.showDetails" class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+            </svg>
+            <svg v-else class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7" />
+            </svg>
+            <span>{{ step.showDetails ? 'Hide details' : 'Show details' }}</span>
+          </button>
+          
+          <div v-if="step.showDetails" class="mt-2">
+            <pre class="text-[9px] bg-slate-900 p-2 rounded overflow-auto max-h-48 font-mono text-slate-400">{{ JSON.stringify(step.rawData, null, 2) }}</pre>
+          </div>
         </div>
       </div>
       
       <div v-if="reasoningSteps.length === 0" class="text-center text-slate-500 py-8">
-        No agent activity yet. Start the loop to begin analysis.
+        <div class="text-4xl mb-2">🤖</div>
+        <p class="text-sm">No strategy executions yet</p>
+        <p class="text-[10px] mt-1">Add a strategy and it will appear here automatically</p>
       </div>
     </div>
   </div>
@@ -51,35 +108,34 @@
 import { ref, watch, nextTick } from 'vue'
 import { useAgentLoop } from '../composables/useAgentLoop'
 
-const { isActive, reasoningSteps, toggle } = useAgentLoop()
+const { reasoningSteps, activeStrategies, clearSteps, toggleDetails } = useAgentLoop()
 const threadContainer = ref(null)
 
-const getBorderColor = (color) => {
-  const colors = {
-    indigo: 'border-indigo-500',
-    amber: 'border-amber-500',
-    emerald: 'border-emerald-500',
-    rose: 'border-rose-500',
-    yellow: 'border-yellow-500'
-  }
-  return colors[color] || 'border-indigo-500'
+const getBorderColor = (step) => {
+  if (step.status === 'error') return 'border-rose-500'
+  if (step.type === 'strategy_start') return 'border-indigo-500'
+  if (step.type === 'strategy_complete') return 'border-emerald-500'
+  return 'border-slate-600'  // Neutral color for steps
 }
 
-const getTextColor = (color) => {
-  const colors = {
-    indigo: 'text-indigo-400',
-    amber: 'text-amber-500',
-    emerald: 'text-emerald-400',
-    rose: 'text-rose-400',
-    yellow: 'text-yellow-500'
-  }
-  return colors[color] || 'text-indigo-400'
+const getTextColor = (step) => {
+  if (step.status === 'error') return 'text-rose-400'
+  if (step.type === 'strategy_start') return 'text-indigo-400'
+  if (step.type === 'strategy_complete') return 'text-emerald-400'
+  return 'text-slate-400'  // Neutral color for step titles
+}
+
+const getTitle = (step) => {
+  if (step.type === 'strategy_start') return `STRATEGY START: ${step.strategy}`
+  if (step.type === 'strategy_complete') return `COMPLETE: ${step.strategy}`
+  if (step.step_index) return `STEP ${step.step_index}/${step.total_steps}`
+  return 'AGENT EVENT'
 }
 
 watch(reasoningSteps, async () => {
   await nextTick()
   if (threadContainer.value) {
-    threadContainer.value.scrollTop = threadContainer.value.scrollHeight
+    threadContainer.value.scrollTop = 0
   }
 }, { deep: true })
 </script>

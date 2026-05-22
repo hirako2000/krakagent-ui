@@ -9,6 +9,7 @@ class WebSocketService {
     this.reconnectAttempts = 0
     this.maxReconnectAttempts = 5
     this.messageHandlers = new Map()
+    this.eventHandlers = new Map() // For typed event subscription
     this.pendingRequests = new Map()
   }
 
@@ -30,7 +31,7 @@ class WebSocketService {
       }
       
       this.ws.onmessage = (event) => {
-        console.log('[WebSocket] Received:', event.data)
+        console.log('[WebSocket] Received:', event.data.substring(0, 200)) // Truncate long messages
         try {
           const data = JSON.parse(event.data)
           this.handleMessage(data)
@@ -62,6 +63,8 @@ class WebSocketService {
       const delay = 2000 * Math.pow(2, this.reconnectAttempts - 1)
       console.log(`[WebSocket] Reconnecting in ${delay}ms (attempt ${this.reconnectAttempts}/${this.maxReconnectAttempts})`)
       setTimeout(() => this.connect(), delay)
+    } else {
+      console.error('[WebSocket] Max reconnection attempts reached')
     }
   }
 
@@ -84,19 +87,68 @@ class WebSocketService {
       return
     }
     
-    // Dispatch to registered handlers
+    // Emit to typed event handlers (new pattern for strategy events)
+    if (this.eventHandlers.has(type)) {
+      this.eventHandlers.get(type).forEach(handler => {
+        try {
+          handler(rest)
+        } catch (e) {
+          console.error(`[WebSocket] Error in event handler for "${type}":`, e)
+        }
+      })
+    }
+    
+    // Dispatch to legacy message handlers (backward compatibility)
     if (this.messageHandlers.has(type)) {
       this.messageHandlers.get(type).forEach(handler => handler(rest))
+    }
+    
+    // Also dispatch to wildcard handlers
+    if (this.eventHandlers.has('*')) {
+      this.eventHandlers.get('*').forEach(handler => {
+        try {
+          handler(data)
+        } catch (e) {
+          console.error('[WebSocket] Error in wildcard handler:', e)
+        }
+      })
     }
   }
 
   /**
-   * Register a handler for specific message types
-   * @param {string|string[]} types - Message type(s) to listen for
+   * Register a handler for specific event types (new pattern)
+   * @param {string|string[]} types - Event type(s) to listen for
    * @param {Function} handler - Callback function
    * @returns {Function} - Unsubscribe function
    */
   on(types, handler) {
+    const typeArray = Array.isArray(types) ? types : [types]
+    typeArray.forEach(type => {
+      if (!this.eventHandlers.has(type)) {
+        this.eventHandlers.set(type, [])
+      }
+      this.eventHandlers.get(type).push(handler)
+    })
+    
+    // Return unsubscribe function
+    return () => {
+      typeArray.forEach(type => {
+        if (this.eventHandlers.has(type)) {
+          const handlers = this.eventHandlers.get(type)
+          const index = handlers.indexOf(handler)
+          if (index > -1) handlers.splice(index, 1)
+        }
+      })
+    }
+  }
+
+  /**
+   * Register a handler for specific message types (legacy pattern - kept for compatibility)
+   * @param {string|string[]} types - Message type(s) to listen for
+   * @param {Function} handler - Callback function
+   * @returns {Function} - Unsubscribe function
+   */
+  onMessage(types, handler) {
     const typeArray = Array.isArray(types) ? types : [types]
     typeArray.forEach(type => {
       if (!this.messageHandlers.has(type)) {
@@ -105,7 +157,6 @@ class WebSocketService {
       this.messageHandlers.get(type).push(handler)
     })
     
-    // Return unsubscribe function
     return () => {
       typeArray.forEach(type => {
         if (this.messageHandlers.has(type)) {
@@ -179,6 +230,14 @@ class WebSocketService {
   }
 
   /**
+   * Get connection status
+   * @returns {boolean}
+   */
+  isConnected() {
+    return this.isConnected
+  }
+
+  /**
    * Disconnect from server
    */
   disconnect() {
@@ -188,6 +247,7 @@ class WebSocketService {
     }
     this.isConnected = false
     this.messageHandlers.clear()
+    this.eventHandlers.clear()
     this.pendingRequests.clear()
   }
 }
