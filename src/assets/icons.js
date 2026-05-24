@@ -1,150 +1,22 @@
 // src/utils/icons.js
 
-// Curated list of Lucide icons suitable for learning actions
-export const LEARNING_ICONS = [
-  // Core learning actions
-  'lightbulb',         // Idea/explanation
-  'calculator',        // Calculation
-  'book-open',         // Read/learn
-  'search',           // Explore/investigate
-  'target',           // Focus/practice
-  'zap',              // Quick/energetic
-  'brain',            // Think/understand
-  'puzzle',           // Problem solving
-  
-  // Explanation types
-  'eye',              // Visual/show
-  'volume-2',         // Listen/explain
-  'file-text',        // Text/notes
-  'list',             // List/steps
-  'map',              // Overview/map
-  'git-branch',       // Connections/related
-  
-  // Practice & application
-  'play',             // Start/begin
-  'repeat',           // Repeat/practice
-  'trending-up',      // Progress/advance
-  'flag',             // Goal/complete
-  'award',            // Achievement/test
-  'check-circle',     // Verify/confirm
-  
-  // Exploration
-  'compass',          // Explore/discover
-  'globe',            // Real-world
-  'history',          // Historical context
-  'users',            // Social/discussion
-  'star',             // Favorite/important
-  'help-circle',      // Question/help
-  
-  // Difficulty levels
-  'mountain',         // Challenge/hard
-  'waves',            // Flow/easy
-  'bar-chart',        // Analysis/complex
-  'puzzle',           // Puzzle/problem
-  
-  // Subjects
-  'atom',             // Science/physics
-  'function',         // Math
-  'pen-tool',         // Writing/art
-  'music',           // Music/rhythm
-  'code',            // Programming
-  'flask',           // Chemistry/experiment
-]
+export const historySvg = `
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+	<path d="M0 0h24v24H0z" fill="none" />
+	<path fill="currentColor" d="M11.962 20q-3.046 0-5.311-1.99q-2.264-1.989-2.62-5.01h1.011q.408 2.58 2.351 4.29T11.962 19q2.925 0 4.962-2.037T18.962 12t-2.038-4.963T11.962 5q-1.553 0-2.918.656q-1.365.655-2.41 1.805h2.481v1H4.962V4.309h1v2.388q1.16-1.273 2.718-1.984T11.962 4q1.663 0 3.118.626t2.542 1.714t1.714 2.542t.626 3.118t-.626 3.118t-1.714 2.542t-2.542 1.714t-3.118.626m3.204-4.146l-3.647-3.646V7h1v4.792l3.354 3.354z" />
+</svg>
+`
 
-// Map action keywords to likely icons
-export const ACTION_ICON_MAP = {
-  // General learning
-  'example': 'lightbulb',
-  'explain': 'book-open',
-  'show': 'eye',
-  'demonstrate': 'zap',
-  'understand': 'brain',
-  'learn': 'book-open',
-  'explore': 'compass',
-  
-  // Practice
-  'practice': 'repeat',
-  'problem': 'puzzle',
-  'test': 'award',
-  'quiz': 'help-circle',
-  'exercise': 'target',
-  'try': 'play',
-  
-  // Explanation types
-  'visual': 'eye',
-  'listen': 'volume-2',
-  'steps': 'list',
-  'guide': 'map',
-  'method': 'git-branch',
-  
-  // Applications
-  'real-world': 'globe',
-  'application': 'globe',
-  'use': 'zap',
-  'practical': 'trending-up',
-  
-  // Subjects
-  'math': 'calculator',
-  'calculate': 'calculator',
-  'formula': 'function',
-  'science': 'atom',
-  'physics': 'atom',
-  'chemistry': 'flask',
-  'biology': 'leaf',
-  'history': 'history',
-  'philosophy': 'brain',
-  'literature': 'pen-tool',
-  'art': 'pen-tool',
-  'music': 'music',
-  'code': 'code',
-  
-  // Difficulty
-  'hard': 'mountain',
-  'challenge': 'mountain',
-  'easy': 'waves',
-  'simple': 'waves',
-  'advanced': 'trending-up',
-  'basic': 'arrow-down',
-  
-  // Emotions/needs
-  'confused': 'help-circle',
-  'stuck': 'help-circle',
-  'curious': 'search',
-  'excited': 'zap',
-  'review': 'repeat',
-  'summary': 'file-text',
-}
+export const checkedSvg = `
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+	<path d="M0 0h24v24H0z" fill="none" />
+	<path fill="currentColor" fill-rule="evenodd" d="M12 21a9 9 0 1 0 0-18a9 9 0 0 0 0 18m-.232-5.36l5-6l-1.536-1.28l-4.3 5.159l-2.225-2.226l-1.414 1.414l3 3l.774.774z" clip-rule="evenodd" />
+</svg>
+`
 
-// Function to find the best icon for an action
-export const getIconForAction = (actionText) => {
-  const lowerAction = actionText.toLowerCase()
-  
-  // Check for direct keyword matches
-  for (const [keyword, icon] of Object.entries(ACTION_ICON_MAP)) {
-    if (lowerAction.includes(keyword)) {
-      return icon
-    }
-  }
-  
-  // Fallback to general learning icons based on action type
-  if (lowerAction.includes('?') || lowerAction.includes('how') || lowerAction.includes('what')) {
-    return 'help-circle'
-  } else if (lowerAction.includes('show') || lowerAction.includes('see')) {
-    return 'eye'
-  } else if (lowerAction.includes('try') || lowerAction.includes('attempt')) {
-    return 'play'
-  } else if (lowerAction.includes('review') || lowerAction.includes('repeat')) {
-    return 'repeat'
-  } else if (lowerAction.includes('example') || lowerAction.includes('instance')) {
-    return 'lightbulb'
-  }
-  
-  // Default icon
-  return 'arrow-right'
-}
-
-// Function to get a random subset of icons for LLM to choose from
-export const getRandomIconSubset = (count = 6) => {
-  const shuffled = [...LEARNING_ICONS].sort(() => 0.5 - Math.random())
-  return shuffled.slice(0, count)
-}
+export const liveSvg = `
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
+	<path d="M0 0h16v16H0z" fill="none" />
+	<path fill="currentColor" d="M3.051 3.05a.5.5 0 0 1 .707.707a6 6 0 0 0 0 8.485a.501.501 0 0 1-.707.708a7 7 0 0 1 0-9.9m9.193 0a.5.5 0 0 1 .707 0a7 7 0 0 1 0 9.9a.5.5 0 0 1-.707-.708a6 6 0 0 0 0-8.485a.5.5 0 0 1 0-.707M4.819 4.818a.5.5 0 1 1 .707.707a3.5 3.5 0 0 0 0 4.95a.5.5 0 0 1-.707.707a4.5 4.5 0 0 1 0-6.364m5.656 0a.5.5 0 0 1 .707 0a4.5 4.5 0 0 1 0 6.364a.5.5 0 0 1-.707-.707a3.5 3.5 0 0 0 0-4.95a.5.5 0 0 1 0-.707M8 7a1 1 0 1 1 0 2a1 1 0 0 1 0-2" />
+</svg>
+`

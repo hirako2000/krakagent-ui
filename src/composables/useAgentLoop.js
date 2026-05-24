@@ -1,5 +1,6 @@
 import { ref, onUnmounted } from 'vue'
 import { websocketService } from '../services/websocket.service'
+import { strategiesService } from '../services/strategies.service'
 import { useToast } from './useToast'
 
 export function useAgentLoop() {
@@ -60,55 +61,109 @@ export function useAgentLoop() {
     }
   }
 
-  const fetchExecutionHistory = async (strategyName, limit = 50) => {
-  console.log('[useAgentLoop] fetchExecutionHistory called for:', strategyName)
+  const fetchAllExecutionHistory = async (limit = 50) => {
+  console.log('[useAgentLoop] fetchAllExecutionHistory called')
 
-  if (!websocketService.isConnected) {
-    console.log('[useAgentLoop] WebSocket not connected')
-    show('Not Connected', 'WebSocket is not connected', 'error')
-    return
-  }
+  const strategies = await new Promise((resolve) => {
+    let resolved = false
+    let unsubscribe = null
 
-  isLoadingHistory.value = true
-
-  return new Promise((resolve, reject) => {
-    let resolved = false // Flag to prevent multiple resolves
-    
     const handler = (data) => {
-      if (resolved) return // Skip if already resolved
-      
-      console.log('[useAgentLoop] Handler called with data:', data)
-      
-      if (data.strategy_name === strategyName && data.executions) {
+      if (!resolved && data.strategies) {
         resolved = true
-        console.log('[useAgentLoop] Match found, resolving...')
-        executionHistory.value = data.executions
-        isLoadingHistory.value = false
-        console.log('[useAgentLoop] Resolved with', executionHistory.value.length, 'executions')
-        resolve(executionHistory.value)
+        if (unsubscribe) unsubscribe()
+        console.log('[useAgentLoop] Strategies received:', data.strategies)
+        resolve(data.strategies || [])
       }
     }
 
-    // Register handler (no unsubscribe needed since we use the flag)
-    websocketService.on('execution_history', handler)
-    
-    // Send request
-    websocketService.send({
-      type: 'get_execution_history',
-      strategy_name: strategyName,
-      limit
-    })
-    
-    // Timeout after 10 seconds
+    unsubscribe = websocketService.on('strategy_list', handler)
+    websocketService.send({ type: 'list_strategies' })
+
     setTimeout(() => {
       if (!resolved) {
         resolved = true
-        isLoadingHistory.value = false
-        reject(new Error('Request timeout'))
+        if (unsubscribe) unsubscribe()
+        console.log('[useAgentLoop] Timeout, no strategies received')
+        resolve([])
       }
-    }, 10000)
+    }, 5000)
   })
+
+  console.log('[useAgentLoop] Found strategies:', strategies)
+
+  if (strategies.length === 0) {
+    return []
+  }
+
+  const allExecutions = []
+
+  for (const strategyName of strategies) {
+    console.log(`[useAgentLoop] Fetching history for: ${strategyName}`)
+    await fetchExecutionHistory(strategyName, limit)
+    if (executionHistory.value && executionHistory.value.length > 0) {
+      // Make sure to set the strategy_name on each execution
+      const executionsWithStrategy = executionHistory.value.map(exec => ({
+        ...exec,
+        strategy_name: strategyName  // This is the key fix
+      }))
+      allExecutions.push(...executionsWithStrategy)
+    }
+  }
+
+  console.log('[useAgentLoop] Total executions loaded:', allExecutions.length)
+  return allExecutions
 }
+
+  const fetchExecutionHistory = async (strategyName, limit = 50) => {
+    console.log('[useAgentLoop] fetchExecutionHistory called for:', strategyName)
+
+    if (!websocketService.isConnected) {
+      console.log('[useAgentLoop] WebSocket not connected')
+      show('Not Connected', 'WebSocket is not connected', 'error')
+      return
+    }
+
+    isLoadingHistory.value = true
+
+    return new Promise((resolve, reject) => {
+      let resolved = false // Flag to prevent multiple resolves
+
+      const handler = (data) => {
+        if (resolved) return // Skip if already resolved
+
+        console.log('[useAgentLoop] Handler called with data:', data)
+
+        if (data.strategy_name === strategyName && data.executions) {
+          resolved = true
+          console.log('[useAgentLoop] Match found, resolving...')
+          executionHistory.value = data.executions
+          isLoadingHistory.value = false
+          console.log('[useAgentLoop] Resolved with', executionHistory.value.length, 'executions')
+          resolve(executionHistory.value)
+        }
+      }
+
+      // Register handler (no unsubscribe needed since we use the flag)
+      websocketService.on('execution_history', handler)
+
+      // Send request
+      websocketService.send({
+        type: 'get_execution_history',
+        strategy_name: strategyName,
+        limit
+      })
+
+      // Timeout after 10 seconds
+      setTimeout(() => {
+        if (!resolved) {
+          resolved = true
+          isLoadingHistory.value = false
+          reject(new Error('Request timeout'))
+        }
+      }, 10000)
+    })
+  }
 
   // Event handlers
   const handleStrategyStart = (data) => {
@@ -181,6 +236,7 @@ export function useAgentLoop() {
     toggleDetails,
     executionHistory,
     isLoadingHistory,
+    fetchAllExecutionHistory,
     fetchExecutionHistory,
     toggleHistoryDetails,
     toggleEventDetails

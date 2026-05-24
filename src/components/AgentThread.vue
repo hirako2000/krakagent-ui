@@ -21,13 +21,15 @@
             @click="activeTab = 'live'" 
             :class="['text-white text-xs cursor-pointer font-semibold py-1.5 px-3 rounded-lg transition-colors flex items-center gap-1.5',
                      activeTab === 'live' ? 'bg-indigo-600 hover:bg-indigo-500' : 'bg-slate-700 hover:bg-slate-600']">
-            <span>📡 Live</span>
+            <span v-html="liveSvg" class="text-neutral-300 w-4 h-4"></span>
+            <span>Live</span>
           </button>
           <button 
             @click="activeTab = 'history'" 
             :class="['text-white text-xs cursor-pointer font-semibold py-1.5 px-3 rounded-lg transition-colors flex items-center gap-1.5',
                      activeTab === 'history' ? 'bg-indigo-600 hover:bg-indigo-500' : 'bg-slate-700 hover:bg-slate-600']">
-            <span>📜 History</span>
+            <span v-html="historySvg" class="text-neutral-300 w-4 h-4"></span>
+            <span>History</span>
           </button>
         </div>
       </div>
@@ -72,8 +74,10 @@
             </div>
             
             <div v-else-if="step.type === 'step_complete'">
-              <div class="text-slate-300">
-                {{ step.status === 'success' ? '✅' : '❌' }} {{ step.description || 'Step completed' }}
+              <div class="text-slate-300 inline-flex">
+                <span v-if="step.status === 'success'" v-html="checkedSvg" class="h-4 w-4 text-green-300 mr-1"></span>
+                <span v-if="!step.status === 'success'">❌</span>
+                {{ step.description || 'Step completed' }}
                 <span v-if="step.status === 'success' && step.duration_ms" class="text-slate-500 ml-2">({{ step.duration_ms }}ms)</span>
               </div>
               <div v-if="step.error" class="text-rose-400 text-[11px] mt-1">
@@ -128,6 +132,7 @@
 import { ref, watch, nextTick } from 'vue'
 import { useAgentLoop } from '../composables/useAgentLoop'
 import AgentThreadHistory from './AgentThreadHistory.vue'
+import { checkedSvg, historySvg, liveSvg } from '@/assets/icons'
 
 const { reasoningSteps, activeStrategies, clearSteps, toggleDetails } = useAgentLoop()
 const threadContainer = ref(null)

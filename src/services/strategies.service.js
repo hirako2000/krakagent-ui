@@ -1,10 +1,32 @@
+import { websocketService } from './websocket.service'
+
 class StrategiesService {
   constructor() {
     this.strategies = []
   }
   
   async getStrategies() {
-    return [...this.strategies]
+    // Fetch fresh list from server via WebSocket
+    return new Promise((resolve) => {
+      let unsubscribe = null
+      
+      const handler = (data) => {
+        if (data.type === 'strategy_list') {
+          if (unsubscribe) unsubscribe()
+          this.strategies = data.strategies.map(name => ({ name }))
+          resolve([...this.strategies])
+        }
+      }
+      
+      unsubscribe = websocketService.on('strategy_list', handler)
+      websocketService.send({ type: 'list_strategies' })
+      
+      // Timeout after 5 seconds
+      setTimeout(() => {
+        if (unsubscribe) unsubscribe()
+        resolve([...this.strategies])
+      }, 5000)
+    })
   }
   
   addStrategy(strategy) {
@@ -25,3 +47,5 @@ class StrategiesService {
     window.dispatchEvent(new CustomEvent('strategy-deleted', { detail: { id } }))
   }
 }
+
+export const strategiesService = new StrategiesService()
