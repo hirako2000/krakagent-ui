@@ -52,7 +52,7 @@
       </div>
       
       <!-- Input prompt line -->
-      <p class="text-slate-300">kraken_node ~/ <span class="animate-pulse">_</span></p>
+      <p v-if="false" class="text-slate-300">kraken_node ~/ <span class="animate-pulse">_</span></p>
     </div>
     
     <form @submit.prevent="executeCommand" class="bg-slate-950 border-t border-slate-800 p-2 flex gap-1">
@@ -83,6 +83,9 @@ const currentCommand = ref('')
 const terminalHistory = ref([])
 const outputFormat = ref('json')
 
+// Commands that should always use text output
+const textOnlyCommands = ['help', '--help', '-h', '--version']
+
 const scrollToBottom = async () => {
   await nextTick()
   if (terminalBody.value) {
@@ -100,14 +103,20 @@ const executeCommand = async () => {
   currentCommand.value = ''
   await scrollToBottom()
 
+  // Force text format for help/version commands
+  let format = outputFormat.value
+  if (textOnlyCommands.includes(cmd)) {
+    format = 'text'
+  }
+
   try {
-    const result = await krakenCliService.execute(commandToExecute, outputFormat.value)
+    const result = await krakenCliService.execute(commandToExecute, format)
     
     let outputText = ''
     let outputClass = 'text-emerald-400'
     
     if (result.output) {
-      if (outputFormat.value === 'json') {
+      if (format === 'json') {
         outputText = JSON.stringify(result.output, null, 2)
       } else {
         // Handle text output
