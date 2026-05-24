@@ -229,6 +229,64 @@ class AccountService {
     }
 
     /**
+     * Get cumulative P&L from trade history
+     * @returns {Promise<Object>} - { labels: [], values: [], totalPnL: number }
+     */
+    async getCumulativePnL() {
+    try {
+        const result = await krakenCliService.execute('paper history')
+        let historyData = result
+        if (result.output) {
+        historyData = result.output
+        }
+        
+        if (!historyData.trades || !Array.isArray(historyData.trades)) {
+        return { labels: [], values: [], totalPnL: 0 }
+        }
+        
+        // Sort trades by time ascending (oldest first for cumulative calculation)
+        const trades = [...historyData.trades].sort((a, b) => {
+        return new Date(a.time) - new Date(b.time)
+        })
+        
+        const labels = []
+        const values = []
+        let cumulativePnL = 0
+        
+        // Calculate P&L for each trade (realized P&L is in the trade data)
+        for (const trade of trades) {
+        // For buy trades, cost is negative impact on P&L
+        // For sell trades, revenue is positive impact
+        // P&L = (price * volume) for sell, minus (price * volume) for buy
+        let tradePnL = 0
+        if (trade.side === 'sell') {
+            tradePnL = trade.price * trade.volume
+            cumulativePnL += tradePnL
+        } else if (trade.side === 'buy') {
+            tradePnL = - (trade.price * trade.volume)
+            cumulativePnL += tradePnL
+        }
+        
+        // Format date nicely
+        const date = new Date(trade.time)
+        const dateStr = `${date.getMonth()+1}/${date.getDate()} ${date.getHours()}:${String(date.getMinutes()).padStart(2,'0')}`
+        labels.push(dateStr)
+        values.push(cumulativePnL)
+        }
+        
+        return {
+        labels,
+        values,
+        totalPnL: cumulativePnL,
+        tradeCount: trades.length
+        }
+    } catch (error) {
+        console.error('[Account] Failed to get cumulative PnL:', error)
+        return { labels: [], values: [], totalPnL: 0, tradeCount: 0 }
+    }
+    }
+
+    /**
      * Get asset allocations (for chart)
      */
     async getAllocations() {

@@ -1,25 +1,23 @@
 <template>
-  <div class="bg-slate-950 p-6 grid grid-cols-1 xl:grid-cols-12 gap-6">
-    <!-- Left 8 Columns -->
-    <div class="xl:col-span-8 flex flex-col gap-6">
-      <!-- Charts Row -->
-        <DashboardCharts />
+  <div class="bg-slate-950 p-4 md:p-6">
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
+      <!-- All 4 cards in one grid - they'll naturally arrange -->
+      <DashboardCharts />
+      <Watchlist />
+      <BuySell />
+      <StrategyPrompter />
       
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <Watchlist />
-        <StrategyPrompter />
+      <!-- Full width rows -->
+      <div class="col-span-full">
+        <AgentThread />
       </div>
-      <AgentThread />
-    </div>
-
-    <!-- Right 4 Columns -->
-    <div class="xl:col-span-4 flex flex-col gap-6">
-      <RiskManager />
-      <Terminal />
+      
+      <div class="col-span-full">
+        <Terminal />
+      </div>
     </div>
   </div>
 </template>
-
 <script setup>
 import { ref, onMounted, onUnmounted } from 'vue'
 import Chart from 'chart.js/auto'
@@ -30,6 +28,8 @@ import AgentThread from '../components/AgentThread.vue'
 import RiskManager from '../components/RiskManager.vue'
 import Terminal from '../components/Terminal.vue'
 import DashboardCharts from '@/components/DashboardCharts.vue'
+import BuySell from '../components/BuySell.vue'
+
 
 const portfolioChartCanvas = ref(null)
 const allocationChartCanvas = ref(null)
