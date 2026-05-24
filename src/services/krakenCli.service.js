@@ -1,90 +1,164 @@
 /**
  * Kraken CLI Service - Interface layer for CLI commands
- * This service will eventually execute real CLI commands via IPC
- * Currently returns mock data with the same structure
+ * Now uses WebSocket to communicate with Rust backend
  */
 
 import { TradingMode } from '../composables/useTradingMode'
+import { websocketService } from './websocket.service'
 
 class KrakenCliService {
   constructor() {
-    this.baseUrl = import.meta.env.VITE_KRAKEN_API_URL || 'http://localhost:8080/api'
     this.mode = TradingMode.PAPER
-    this.isConnected = true
-    this.rateLimitRemaining = 150
-    this.rateLimitReset = Date.now() + 60000
+    this.isConnected = false
+    this.pendingCommands = new Map()
+    this.connectionPromise = null
+    this.setupWebSocketHandlers()
+  }
+
+  setupWebSocketHandlers() {
+    // Listen for responses to specific commands
+    websocketService.on('cli_response', (data) => {
+      const { commandId, output, error } = data
+      if (this.pendingCommands.has(commandId)) {
+        const { resolve, reject } = this.pendingCommands.get(commandId)
+        this.pendingCommands.delete(commandId)
+        if (error) {
+          reject(new Error(error))
+        } else {
+          resolve({
+            success: true,
+            output,
+            mode: this.mode,
+            timestamp: Date.now()
+          })
+        }
+      }
+    })
+
+    // Listen for connection status
+    websocketService.on('connected', () => {
+      this.isConnected = true
+      this.connectionPromise = null
+      console.log('[KrakenCLI] Connected to backend')
+    })
+    
+    websocketService.on('disconnected', () => {
+      this.isConnected = false
+      console.log('[KrakenCLI] Disconnected from backend')
+    })
   }
 
   /**
-   * Execute any CLI command
+   * Initialize connection to backend
+   * Returns a promise that resolves when connection is established
+   */
+  async init() {
+    // If already connected, return immediately
+    if (this.isConnected && websocketService.isConnected) {
+      return
+    }
+    
+    // If connection is already in progress, wait for it
+    if (this.connectionPromise) {
+      return this.connectionPromise
+    }
+    
+    // Start new connection
+    this.connectionPromise = (async () => {
+      try {
+        if (!websocketService.isConnected) {
+          await websocketService.connect()
+        }
+        this.isConnected = true
+        console.log('[KrakenCLI] Initialized successfully')
+      } catch (error) {
+        this.isConnected = false
+        this.connectionPromise = null
+        throw error
+      }
+    })()
+    
+    return this.connectionPromise
+  }
+
+  /**
+   * Execute any CLI command through WebSocket
    * @param {string} command - CLI command to execute
-   * @param {Object} params - Command parameters
+   * @param {string} format - Output format ('json' or 'table')
    * @returns {Promise<Object>} - Command output
    */
-  async execute(command, params = {}) {
-    // Check rate limits
-    if (this.rateLimitRemaining <= 0) {
-      const waitTime = this.rateLimitReset - Date.now()
-      if (waitTime > 0) {
-        throw new Error(`Rate limit exceeded. Please wait ${Math.ceil(waitTime / 1000)} seconds.`)
+  async execute(command, format = 'json') {
+    // Wait for connection to be established
+    await this.init()
+    
+    // Double-check connection state
+    if (!websocketService.isConnected || !this.isConnected) {
+      throw new Error('WebSocket not connected. Please check if the server is running.')
+    }
+
+    const commandId = `${Date.now()}_${Math.random().toString(36).substr(2, 9)}`
+    
+    return new Promise((resolve, reject) => {
+      this.pendingCommands.set(commandId, { resolve, reject })
+      
+      // Timeout after 30 seconds
+      const timeoutId = setTimeout(() => {
+        if (this.pendingCommands.has(commandId)) {
+          this.pendingCommands.delete(commandId)
+          reject(new Error(`Command timeout: ${command}`))
+        }
+      }, 30000)
+
+      try {
+        websocketService.send({
+          type: 'cli_command',
+          commandId,
+          command,
+          format
+        })
+      } catch (error) {
+        clearTimeout(timeoutId)
+        this.pendingCommands.delete(commandId)
+        reject(error)
       }
-      this.rateLimitRemaining = 150
-      this.rateLimitReset = Date.now() + 60000
-    }
-
-    // Simulate network delay
-    await new Promise(resolve => setTimeout(resolve, 80))
-    
-    // Decrement rate limit counter
-    this.rateLimitRemaining--
-    
-    console.log(`[CLI] Executing: kraken ${command}`, params)
-    
-    // Build the full command string for logging
-    const fullCommand = this.buildCommand(command, params)
-    
-    // In production, this would be a real fetch to your backend
-    // const response = await fetch(`${this.baseUrl}/execute`, {
-    //   method: 'POST',
-    //   headers: { 'Content-Type': 'application/json' },
-    //   body: JSON.stringify({ command: fullCommand, params })
-    // })
-    // return response.json()
-    
-    // Mock response based on command type
-    const mockResponse = this.getMockResponse(command, params)
-    
-    return {
-      success: true,
-      command: fullCommand,
-      output: mockResponse,
-      mode: this.mode,
-      timestamp: Date.now(),
-      rateLimitRemaining: this.rateLimitRemaining
-    }
+    })
   }
 
   /**
-   * Execute a command and return raw output (for streaming)
-   * @param {string} command - CLI command to execute
-   * @param {Object} params - Command parameters
-   * @returns {Promise<string>} - Raw command output
+   * Get ticker data
+   * @param {string} pair - Trading pair
+   * @param {string} format - Output format
+   * @returns {Promise<Object>}
    */
-  async executeRaw(command, params = {}) {
-    const result = await this.execute(command, params)
-    return JSON.stringify(result.output, null, 2)
+  async getTicker(pair, format = 'json') {
+    return this.execute(`ticker ${pair}`, format)
   }
 
   /**
-   * Execute multiple commands in parallel
-   * @param {Array} commands - Array of {command, params} objects
-   * @returns {Promise<Array>} - Array of results
+   * Get balance
+   * @param {string} format - Output format
+   * @returns {Promise<Object>}
    */
-  async executeBatch(commands) {
-    const results = await Promise.all(
-      commands.map(cmd => this.execute(cmd.command, cmd.params))
-    )
-    return results
+  async getBalance(format = 'json') {
+    return this.execute(`paper balance`, format)
+  }
+
+  /**
+   * Get account status/P&L
+   * @param {string} format - Output format
+   * @returns {Promise<Object>}
+   */
+  async getStatus(format = 'json') {
+    return this.execute(`paper status`, format)
+  }
+
+  /**
+   * Reset paper account
+   * @param {string} format - Output format
+   * @returns {Promise<Object>}
+   */
+  async resetAccount(format = 'json') {
+    return this.execute(`paper reset`, format)
   }
 
   /**
@@ -110,7 +184,7 @@ class KrakenCliService {
    */
   async healthCheck() {
     try {
-      await this.execute('status', {})
+      await this.execute('status', 'json')
       this.isConnected = true
       return true
     } catch (error) {
@@ -118,146 +192,9 @@ class KrakenCliService {
       return false
     }
   }
-
-  /**
-   * Build CLI command string
-   * @param {string} baseCommand - Base command (e.g., 'ticker', 'order')
-   * @param {Object} options - Command options
-   * @returns {string}
-   */
-  buildCommand(baseCommand, options = {}) {
-    let cmd = this.mode === TradingMode.PAPER && baseCommand === 'order' 
-      ? `paper ${baseCommand}` 
-      : baseCommand
-    
-    if (options.pair) cmd += ` ${options.pair}`
-    if (options.volume) cmd += ` ${options.volume}`
-    if (options.type) cmd += ` --type ${options.type}`
-    if (options.price) cmd += ` --price ${options.price}`
-    if (options.assetClass) cmd += ` --asset-class ${options.assetClass}`
-    if (options.side) cmd += ` ${options.side}`
-    
-    return cmd + ' -o json'
-  }
-
-  /**
-   * Get mock response for different command types
-   * @param {string} command - CLI command
-   * @param {Object} params - Command parameters
-   * @returns {Object}
-   */
-  getMockResponse(command, params = {}) {
-    const mockResponses = {
-      ticker: {
-        pair: params.pair || 'BTCUSD',
-        ask: [91250.00, "1", "1.000"],
-        bid: [91245.50, "1", "1.000"],
-        last: [91245.50, "0.05"],
-        volume: [1245.32, "234.56"],
-        timestamp: Date.now()
-      },
-      balance: {
-        USD: "100000.00",
-        BTC: "0.05000000",
-        ETH: "1.25000000",
-        xAAPL: "5.00000000",
-        "total_value": "124532.45"
-      },
-      order: {
-        order_id: `KB-${Math.floor(Math.random() * 9000 + 1000)}`,
-        status: "executed",
-        pair: params.pair,
-        volume: params.volume,
-        price: params.price || 91245.50,
-        timestamp: Date.now()
-      },
-      status: {
-        system_status: "online",
-        timestamp: Date.now(),
-        version: "1.0.0"
-      },
-      'open-orders': [],
-      'closed-orders': [],
-      positions: [],
-      orderbook: {
-        pair: params.pair || 'BTCUSD',
-        bids: [[91245.00, "0.5"], [91240.00, "1.0"], [91235.00, "2.0"]],
-        asks: [[91250.00, "0.3"], [91255.00, "0.8"], [91260.00, "1.5"]]
-      },
-      ohlc: {
-        pair: params.pair || 'BTCUSD',
-        candles: [
-          [Date.now() - 3600000, "91200", "91300", "91100", "91250", "100.5"],
-          [Date.now() - 1800000, "91250", "91400", "91200", "91300", "150.2"],
-          [Date.now(), "91300", "91500", "91250", "91245.50", "200.1"]
-        ]
-      }
-    }
-
-    // Extract base command (remove 'paper ' prefix if present)
-    let baseCommand = command
-    if (baseCommand.startsWith('paper ')) {
-      baseCommand = baseCommand.replace('paper ', '')
-    }
-
-    return mockResponses[baseCommand] || {
-      message: `Command '${command}' executed successfully`,
-      params,
-      timestamp: Date.now()
-    }
-  }
-
-  /**
-   * Get current rate limit status
-   * @returns {Object}
-   */
-  getRateLimitStatus() {
-    return {
-      remaining: this.rateLimitRemaining,
-      reset: this.rateLimitReset,
-      resetInMs: Math.max(0, this.rateLimitReset - Date.now()),
-      limit: 150
-    }
-  }
-
-  /**
-   * Reset rate limits (useful for testing)
-   */
-  resetRateLimits() {
-    this.rateLimitRemaining = 150
-    this.rateLimitReset = Date.now() + 60000
-  }
-
-  /**
-   * Execute a WebSocket command (for streaming)
-   * @param {string} command - WebSocket command
-   * @param {Object} params - Command parameters
-   * @param {Function} onMessage - Callback for each message
-   * @returns {Function} - Unsubscribe function
-   */
-  subscribeWebSocket(command, params, onMessage) {
-    console.log(`[CLI WS] Subscribing to: ${command}`, params)
-    
-    // Simulate WebSocket connection
-    const intervalId = setInterval(() => {
-      const mockData = {
-        type: command,
-        data: this.getMockResponse(command, params),
-        timestamp: Date.now()
-      }
-      onMessage(mockData)
-    }, 3000)
-    
-    // Return unsubscribe function
-    return () => {
-      clearInterval(intervalId)
-      console.log(`[CLI WS] Unsubscribed from: ${command}`)
-    }
-  }
 }
 
 // Export singleton instance
 export const krakenCliService = new KrakenCliService()
 
-// Export class for testing
 export default KrakenCliService

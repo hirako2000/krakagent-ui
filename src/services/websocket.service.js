@@ -9,8 +9,9 @@ class WebSocketService {
     this.reconnectAttempts = 0
     this.maxReconnectAttempts = 5
     this.messageHandlers = new Map()
-    this.eventHandlers = new Map() // For typed event subscription
+    this.eventHandlers = new Map()
     this.pendingRequests = new Map()
+    this.connectionPromise = null  // Track ongoing connection
   }
 
   /**
@@ -18,20 +19,30 @@ class WebSocketService {
    * @returns {Promise<void>}
    */
   connect() {
+    // If already connected, return immediately
+    if (this.isConnected && this.ws?.readyState === WebSocket.OPEN) {
+      return Promise.resolve()
+    }
+    
+    // If connection is in progress, return existing promise
+    if (this.connectionPromise) {
+      return this.connectionPromise
+    }
+    
     console.log('[WebSocket] Attempting to connect to ws://localhost:8080')
-
-    return new Promise((resolve, reject) => {
+    
+    this.connectionPromise = new Promise((resolve, reject) => {
       this.ws = new WebSocket('ws://localhost:8080')
 
       this.ws.onopen = () => {
         console.log('[WebSocket] ✅ Connected to server')
         this.isConnected = true
         this.reconnectAttempts = 0
+        this.connectionPromise = null
         resolve()
       }
 
       this.ws.onmessage = (event) => {
-        console.debug('[WebSocket] Raw message received:', event.data) // Add this line
         try {
           const data = JSON.parse(event.data)
           this.handleMessage(data)
@@ -43,15 +54,17 @@ class WebSocketService {
       this.ws.onerror = (error) => {
         console.error('[WebSocket] ❌ Error:', error)
         this.isConnected = false
-        reject(error)
       }
 
       this.ws.onclose = (event) => {
         console.log(`[WebSocket] Disconnected (code: ${event.code})`)
         this.isConnected = false
+        this.connectionPromise = null
         this.attemptReconnect()
       }
     })
+    
+    return this.connectionPromise
   }
 
   /**
@@ -62,7 +75,10 @@ class WebSocketService {
       this.reconnectAttempts++
       const delay = 2000 * Math.pow(2, this.reconnectAttempts - 1)
       console.log(`[WebSocket] Reconnecting in ${delay}ms (attempt ${this.reconnectAttempts}/${this.maxReconnectAttempts})`)
-      setTimeout(() => this.connect(), delay)
+      setTimeout(() => {
+        this.connectionPromise = null
+        this.connect().catch(() => {})
+      }, delay)
     } else {
       console.error('[WebSocket] Max reconnection attempts reached')
     }
@@ -70,12 +86,9 @@ class WebSocketService {
 
   /**
    * Handle incoming messages and route to registered handlers
-   * @param {Object} data - Parsed message data
    */
   handleMessage(data) {
-    console.debug('[WebSocket] handleMessage called with data:', data)
     const { type, ...rest } = data
-    console.debug('[WebSocket] Extracted type:', type, 'rest:', rest)
 
     // Handle request/response pattern for pending requests
     if (type === 'response' && rest.requestId && this.pendingRequests.has(rest.requestId)) {
@@ -89,7 +102,7 @@ class WebSocketService {
       return
     }
 
-    // Emit to typed event handlers (new pattern for strategy events)
+    // Emit to typed event handlers
     if (this.eventHandlers.has(type)) {
       this.eventHandlers.get(type).forEach(handler => {
         try {
@@ -100,12 +113,12 @@ class WebSocketService {
       })
     }
 
-    // Dispatch to legacy message handlers (backward compatibility)
+    // Dispatch to legacy message handlers
     if (this.messageHandlers.has(type)) {
       this.messageHandlers.get(type).forEach(handler => handler(rest))
     }
 
-    // Also dispatch to wildcard handlers
+    // Dispatch to wildcard handlers
     if (this.eventHandlers.has('*')) {
       this.eventHandlers.get('*').forEach(handler => {
         try {
@@ -118,10 +131,7 @@ class WebSocketService {
   }
 
   /**
-   * Register a handler for specific event types (new pattern)
-   * @param {string|string[]} types - Event type(s) to listen for
-   * @param {Function} handler - Callback function
-   * @returns {Function} - Unsubscribe function
+   * Register a handler for specific event types
    */
   on(types, handler) {
     const typeArray = Array.isArray(types) ? types : [types]
@@ -132,7 +142,6 @@ class WebSocketService {
       this.eventHandlers.get(type).push(handler)
     })
 
-    // Return unsubscribe function
     return () => {
       typeArray.forEach(type => {
         if (this.eventHandlers.has(type)) {
@@ -145,10 +154,7 @@ class WebSocketService {
   }
 
   /**
-   * Register a handler for specific message types (legacy pattern - kept for compatibility)
-   * @param {string|string[]} types - Message type(s) to listen for
-   * @param {Function} handler - Callback function
-   * @returns {Function} - Unsubscribe function
+   * Register a handler for specific message types (legacy)
    */
   onMessage(types, handler) {
     const typeArray = Array.isArray(types) ? types : [types]
@@ -171,39 +177,42 @@ class WebSocketService {
   }
 
   /**
-   * Send a message and optionally wait for response
+   * Send a message - automatically waits for connection if needed
    * @param {Object} message - Message to send
    * @param {boolean} waitForResponse - Whether to wait for response
    * @returns {Promise<Object>|void}
    */
   send(message, waitForResponse = false) {
-    if (!this.isConnected || !this.ws) {
-      if (waitForResponse) {
-        return Promise.reject(new Error('WebSocket not connected'))
+    // Ensure connection is established first
+    return this.connect().then(() => {
+      if (!this.ws || this.ws.readyState !== WebSocket.OPEN) {
+        if (waitForResponse) {
+          throw new Error('WebSocket not connected')
+        }
+        console.warn('[WebSocket] Not connected, message not sent')
+        return
       }
-      console.warn('[WebSocket] Not connected, message not sent')
-      return
-    }
 
-    if (waitForResponse) {
-      const requestId = Date.now().toString() + Math.random().toString(36)
-      const messageWithId = { ...message, requestId }
+      if (waitForResponse) {
+        const requestId = `${Date.now()}_${Math.random().toString(36).substr(2, 9)}`
+        const messageWithId = { ...message, requestId }
 
-      return new Promise((resolve, reject) => {
-        this.pendingRequests.set(requestId, { resolve, reject })
-        this.ws.send(JSON.stringify(messageWithId))
+        return new Promise((resolve, reject) => {
+          this.pendingRequests.set(requestId, { resolve, reject })
+          this.ws.send(JSON.stringify(messageWithId))
 
-        // Timeout after 30 seconds
-        setTimeout(() => {
-          if (this.pendingRequests.has(requestId)) {
-            this.pendingRequests.delete(requestId)
-            reject(new Error('Request timeout'))
-          }
-        }, 30000)
-      })
-    }
+          setTimeout(() => {
+            if (this.pendingRequests.has(requestId)) {
+              this.pendingRequests.delete(requestId)
+              reject(new Error('Request timeout'))
+            }
+          }, 30000)
+        })
+      }
 
-    this.ws.send(JSON.stringify(message))
+      this.ws.send(JSON.stringify(message))
+      return Promise.resolve()
+    })
   }
 
   /**
@@ -236,7 +245,7 @@ class WebSocketService {
    * @returns {boolean}
    */
   isConnected() {
-    return this.isConnected
+    return this.isConnected && this.ws?.readyState === WebSocket.OPEN
   }
 
   /**
@@ -248,6 +257,7 @@ class WebSocketService {
       this.ws = null
     }
     this.isConnected = false
+    this.connectionPromise = null
     this.messageHandlers.clear()
     this.eventHandlers.clear()
     this.pendingRequests.clear()

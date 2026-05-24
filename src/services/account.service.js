@@ -1,223 +1,260 @@
 /**
  * Account Service - Handles account balance and portfolio management
- * Interfaces with kraken-cli for balance queries and account info
  */
 
 import { TradingMode } from '../composables/useTradingMode'
+import { websocketService } from './websocket.service'
+import { krakenCliService } from './krakenCli.service'
+import { marketDataService } from './marketData.service'
 
 class AccountService {
-  constructor() {
-    // Paper trading balances (mock data)
-    this.paperBalance = {
-      USD: 100000.00,
-      BTC: 0.05,
-      ETH: 1.25,
-      SOL: 0,
-      xAAPL: 5.00,
-      xNVDA: 0,
-      USDT: 5000.00
+    constructor() {
+        this.paperBalance = null
+        this.liveBalance = null
+        this.totalPnL = 0
+        this.pnlHistory = []
+        this.initialPaperBalance = 100000.00
+        this.isUpdatingPortfolio = false
+        this.setupWebSocketHandlers()
     }
-    
-    // Live trading balances (start at zero for safety)
-    this.liveBalance = {
-      USD: 0,
-      BTC: 0,
-      ETH: 0,
-      SOL: 0,
-      xAAPL: 0,
-      xNVDA: 0,
-      USDT: 0
-    }
-    
-    this.initialPaperBalance = 100000.00
-    this.totalPnL = 1420.50
-    this.pnlHistory = this.initPnLHistory()
-  }
 
-  initPnLHistory() {
-    const history = []
-    let value = 100000
-    for (let i = 30; i >= 0; i--) {
-      value = value * (1 + (Math.random() - 0.5) * 0.02)
-      history.push({
-        date: new Date(Date.now() - i * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-        value: Math.round(value)
-      })
-    }
-    return history
-  }
-
-  /**
-   * Get account balance
-   * @param {string} mode - 'paper' or 'live'
-   * @returns {Promise<Object>}
-   */
-  async getBalance(mode = TradingMode.PAPER) {
-    // Simulate network delay
-    await new Promise(resolve => setTimeout(resolve, 50))
-    
-    const balance = mode === TradingMode.PAPER ? this.paperBalance : this.liveBalance
-    const totalValue = this.calculateTotalValue(balance, mode)
-    
-    return {
-      ...balance,
-      totalValue,
-      mode,
-      timestamp: Date.now()
-    }
-  }
-
-  /**
-   * Get all balances (both paper and live)
-   * @returns {Promise<Object>}
-   */
-  async getAllBalances() {
-    const [paper, live] = await Promise.all([
-      this.getBalance(TradingMode.PAPER),
-      this.getBalance(TradingMode.LIVE)
-    ])
-    
-    return { paper, live }
-  }
-
-  /**
-   * Calculate total portfolio value in USD
-   * @param {Object} balance - Balance object
-   * @param {string} mode - Trading mode
-   * @returns {number}
-   */
-  calculateTotalValue(balance, mode = TradingMode.PAPER) {
-    // Mock asset prices - in production, fetch from marketDataService
-    const prices = {
-      BTC: 91245.50,
-      ETH: 3412.10,
-      SOL: 178.50,
-      xAAPL: 185.20,
-      xNVDA: 892.50,
-      USDT: 1.00
-    }
-    
-    let total = balance.USD || 0
-    for (const [asset, amount] of Object.entries(balance)) {
-      if (asset !== 'USD' && prices[asset]) {
-        total += amount * prices[asset]
-      }
-    }
-    return total
-  }
-
-  /**
-   * Get PnL summary
-   * @returns {Promise<Object>}
-   */
-  async getPnL() {
-    await new Promise(resolve => setTimeout(resolve, 50))
-    
-    const currentValue = this.calculateTotalValue(this.paperBalance, TradingMode.PAPER)
-    const totalReturn = currentValue - this.initialPaperBalance
-    const returnPercent = (totalReturn / this.initialPaperBalance) * 100
-    
-    return {
-      totalReturn,
-      returnPercent,
-      initialBalance: this.initialPaperBalance,
-      currentBalance: currentValue,
-      history: this.pnlHistory,
-      timestamp: Date.now()
-    }
-  }
-
-  /**
-   * Update balance after trade
-   * @param {string} side - 'buy' or 'sell'
-   * @param {string} asset - Asset symbol
-   * @param {number} volume - Trade volume
-   * @param {number} price - Execution price
-   * @param {string} mode - Trading mode
-   */
-  async updateBalance(side, asset, volume, price, mode = TradingMode.PAPER) {
-    const balance = mode === TradingMode.PAPER ? this.paperBalance : this.liveBalance
-    const cost = volume * price
-    
-    if (side === 'buy') {
-      balance.USD = (balance.USD || 0) - cost
-      balance[asset] = (balance[asset] || 0) + volume
-    } else if (side === 'sell') {
-      balance.USD = (balance.USD || 0) + cost
-      balance[asset] = (balance[asset] || 0) - volume
-    }
-    
-    // Update PnL if paper mode
-    if (mode === TradingMode.PAPER) {
-      const currentValue = this.calculateTotalValue(this.paperBalance, TradingMode.PAPER)
-      this.totalPnL = currentValue - this.initialPaperBalance
-    }
-    
-    // Dispatch event for UI updates
-    window.dispatchEvent(new CustomEvent('balance-updated', { 
-      detail: { mode, asset, balance: balance[asset] }
-    }))
-  }
-
-  /**
-   * Reset paper account to initial state
-   * @returns {Promise<void>}
-   */
-  async resetPaperAccount() {
-    await new Promise(resolve => setTimeout(resolve, 100))
-    
-    this.paperBalance = {
-      USD: 100000.00,
-      BTC: 0.05,
-      ETH: 1.25,
-      SOL: 0,
-      xAAPL: 5.00,
-      xNVDA: 0,
-      USDT: 5000.00
-    }
-    this.totalPnL = 1420.50
-    this.pnlHistory = this.initPnLHistory()
-    
-    window.dispatchEvent(new CustomEvent('account-reset', { detail: { mode: TradingMode.PAPER } }))
-  }
-
-  /**
-   * Get asset holdings summary
-   * @param {string} mode - Trading mode
-   * @returns {Promise<Array>}
-   */
-  async getHoldings(mode = TradingMode.PAPER) {
-    const balance = mode === TradingMode.PAPER ? this.paperBalance : this.liveBalance
-    const prices = {
-      BTC: 91245.50,
-      ETH: 3412.10,
-      SOL: 178.50,
-      xAAPL: 185.20,
-      xNVDA: 892.50,
-      USDT: 1.00
-    }
-    
-    const holdings = []
-    for (const [asset, amount] of Object.entries(balance)) {
-      if (asset !== 'USD' && amount > 0) {
-        const price = prices[asset] || 0
-        holdings.push({
-          asset,
-          amount,
-          value: amount * price,
-          price,
-          allocation: 0 // Will calculate after total
+    setupWebSocketHandlers() {
+        websocketService.on('balance', (data) => {
+            console.log('[Account] Balance update received:', data)
+            if (data.mode === TradingMode.PAPER) {
+                this.paperBalance = data.balances
+                this.calculatePnL()
+            } else if (data.mode === TradingMode.LIVE) {
+                this.liveBalance = data.balances
+            }
+            window.dispatchEvent(new CustomEvent('balance-updated', {
+                detail: { mode: data.mode, balances: data.balances }
+            }))
         })
-      }
+
+        websocketService.on('order_executed', (data) => {
+            console.log('[Account] Order executed:', data)
+            this.refreshBalances()
+        })
+
+        // Listen for ticker updates to recalculate portfolio values
+        websocketService.on('ticker', () => {
+            this.calculatePnL()
+            window.dispatchEvent(new CustomEvent('portfolio-updated', {}))
+        })
     }
-    
-    const totalValue = holdings.reduce((sum, h) => sum + h.value, 0) + (balance.USD || 0)
-    holdings.forEach(h => {
-      h.allocation = (h.value / totalValue) * 100
-    })
-    
-    return holdings.sort((a, b) => b.value - a.value)
-  }
+
+    /**
+     * Get raw balance from kraken CLI
+     */
+    async getRawBalance(mode = TradingMode.PAPER) {
+        try {
+            const result = await krakenCliService.getBalance()
+            let balanceData = result
+            if (result.output) {
+                balanceData = result.output
+            }
+
+            let balance = {}
+            if (balanceData.balances) {
+                for (const [asset, data] of Object.entries(balanceData.balances)) {
+                    if (typeof data === 'object' && data !== null) {
+                        balance[asset] = data.total || data.available || 0
+                    } else {
+                        balance[asset] = data
+                    }
+                }
+            } else {
+                for (const [key, value] of Object.entries(balanceData)) {
+                    if (key === 'mode' || key === 'timestamp' || key === 'success') continue
+                    if (typeof value === 'object' && value !== null) {
+                        balance[key] = value.total || value.available || 0
+                    } else if (typeof value === 'number') {
+                        balance[key] = value
+                    }
+                }
+            }
+
+            return balance
+        } catch (error) {
+            console.error('[Account] Failed to get raw balance:', error)
+            throw error
+        }
+    }
+
+    /**
+     * Get portfolio with USD values for each asset
+     * @returns {Promise<Object>} - { assets: [{asset, amount, valueUsd, price}], totalValue }
+     */
+    // Replace the debouncing code with a silent version
+    async getPortfolioWithValues() {
+        // Prevent concurrent calls
+        if (this.isUpdatingPortfolio) {
+            // Silently return last known portfolio - no log spam
+            return this.lastPortfolio || { assets: [], totalValue: 0, timestamp: Date.now() }
+        }
+
+        this.isUpdatingPortfolio = true
+
+        try {
+            const balance = await this.getRawBalance(TradingMode.PAPER)
+
+            const assets = []
+            let totalValue = 0
+
+            for (const [asset, amount] of Object.entries(balance)) {
+                if (amount <= 0) continue
+
+                let price = 0
+                let valueUsd = 0
+
+                if (asset === 'USD') {
+                    valueUsd = amount
+                    price = 1
+                } else {
+                    let pair = ''
+                    if (asset === 'BTC') pair = 'BTCUSD'
+                    else if (asset === 'ETH') pair = 'ETHUSD'
+                    else if (asset === 'SOL') pair = 'SOLUSD'
+                    else if (asset === 'USDT') pair = 'USDTUSD'
+                    else pair = `${asset}/USD`
+
+                    try {
+                        const ticker = await marketDataService.getTicker(pair)
+                        price = ticker.last || 0
+                        valueUsd = amount * price
+                    } catch (error) {
+                        // Silent fail - don't log every time
+                        price = 0
+                        valueUsd = 0
+                    }
+                }
+
+                if (valueUsd > 0) {
+                    totalValue += valueUsd
+                    assets.push({
+                        asset,
+                        amount,
+                        price,
+                        valueUsd,
+                        displayName: asset === 'USD' ? 'USD (Cash)' : asset
+                    })
+                }
+            }
+
+            assets.sort((a, b) => b.valueUsd - a.valueUsd)
+
+            this.lastPortfolio = {
+                assets,
+                totalValue,
+                timestamp: Date.now()
+            }
+
+            return this.lastPortfolio
+        } catch (error) {
+            console.error('[Account] Failed to get portfolio with values:', error)
+            return this.lastPortfolio || { assets: [], totalValue: 0, timestamp: Date.now() }
+        } finally {
+            this.isUpdatingPortfolio = false
+        }
+    }
+
+    /**
+     * Get paper account status
+     */
+    async getPaperStatus() {
+        try {
+            const result = await krakenCliService.execute('paper status')
+            let statusData = result
+            if (result.output) {
+                statusData = result.output
+            }
+
+            return {
+                currentValue: statusData.current_value || 0,
+                startingBalance: statusData.starting_balance || 0,
+                unrealizedPnL: statusData.unrealized_pnl || 0,
+                unrealizedPnLPct: statusData.unrealized_pnl_pct || 0,
+                totalTrades: statusData.total_trades || 0,
+                openOrders: statusData.open_orders || 0,
+                mode: statusData.mode || 'paper',
+                timestamp: Date.now()
+            }
+        } catch (error) {
+            console.error('[Account] Failed to get paper status:', error)
+            throw error
+        }
+    }
+
+    /**
+     * Get PnL summary
+     */
+    async getPnL() {
+        try {
+            const status = await this.getPaperStatus()
+            // Generate mock history for the chart (30 days of data)
+            const history = []
+            let value = status.startingBalance
+            for (let i = 30; i >= 0; i--) {
+                const progress = (30 - i) / 30
+                const targetValue = status.currentValue
+                value = status.startingBalance + (targetValue - status.startingBalance) * progress
+                value = value * (1 + (Math.random() - 0.5) * 0.01)
+                history.push({
+                    date: new Date(Date.now() - i * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+                    value: Math.round(value)
+                })
+            }
+
+            return {
+                totalReturn: status.unrealizedPnL,
+                returnPercent: status.unrealizedPnLPct,
+                initialBalance: status.startingBalance,
+                currentBalance: status.currentValue,
+                history,
+                timestamp: Date.now()
+            }
+        } catch (error) {
+            console.error('[Account] Failed to get PnL:', error)
+            const portfolio = await this.getPortfolioWithValues()
+            return {
+                totalReturn: portfolio.totalValue - this.initialPaperBalance,
+                returnPercent: ((portfolio.totalValue - this.initialPaperBalance) / this.initialPaperBalance) * 100,
+                initialBalance: this.initialPaperBalance,
+                currentBalance: portfolio.totalValue,
+                history: [],
+                timestamp: Date.now()
+            }
+        }
+    }
+
+    /**
+     * Get asset allocations (for chart)
+     */
+    async getAllocations() {
+        const portfolio = await this.getPortfolioWithValues()
+        return portfolio.assets
+    }
+
+    /**
+     * Refresh all balances
+     */
+    async refreshBalances() {
+        await this.getRawBalance(TradingMode.PAPER)
+        await this.getRawBalance(TradingMode.LIVE)
+    }
+
+    calculateTotalValue(balance, mode = TradingMode.PAPER) {
+        let total = balance.USD || 0
+        return total
+    }
+
+    calculatePnL() {
+        // Will be updated when ticker prices change
+        this.getPortfolioWithValues().then(portfolio => {
+            this.totalPnL = portfolio.totalValue - this.initialPaperBalance
+        })
+    }
 }
 
 export const accountService = new AccountService()

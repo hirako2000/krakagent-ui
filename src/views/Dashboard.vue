@@ -3,19 +3,7 @@
     <!-- Left 8 Columns -->
     <div class="xl:col-span-8 flex flex-col gap-6">
       <!-- Charts Row -->
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
-        <!-- Portfolio Performance Chart -->
-        <div class="bg-slate-900 border border-slate-800 rounded-xl p-6">
-          <h3 class="text-lg font-semibold text-white mb-4">Portfolio Performance</h3>
-          <canvas ref="portfolioChartCanvas" class="w-full h-64"></canvas>
-        </div>
-        
-        <!-- Asset Allocation Chart -->
-        <div class="bg-slate-900 border border-slate-800 rounded-xl p-6">
-          <h3 class="text-lg font-semibold text-white mb-4">Asset Allocation</h3>
-          <canvas ref="allocationChartCanvas" class="w-full h-64"></canvas>
-        </div>
-      </div>
+        <DashboardCharts />
       
       <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
         <Watchlist />
@@ -41,6 +29,7 @@ import StrategyPrompter from '../components/StrategyPrompter.vue'
 import AgentThread from '../components/AgentThread.vue'
 import RiskManager from '../components/RiskManager.vue'
 import Terminal from '../components/Terminal.vue'
+import DashboardCharts from '@/components/DashboardCharts.vue'
 
 const portfolioChartCanvas = ref(null)
 const allocationChartCanvas = ref(null)

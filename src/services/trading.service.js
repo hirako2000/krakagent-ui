@@ -1,6 +1,6 @@
 /**
  * Trading Service - Handles order execution
- * Interfaces with kraken-cli for order placement, cancellation, and management
+ * Now uses WebSocket to send orders to kraken CLI
  */
 
 import { OrderType, OrderSide, ExecutionStatus } from '../types'
@@ -8,21 +8,32 @@ import { krakenCliService } from './krakenCli.service'
 import { accountService } from './account.service'
 import { marketDataService } from './marketData.service'
 import { executionService } from './execution.service'
+import { websocketService } from './websocket.service'
 
 class TradingService {
   constructor() {
     this.orders = []
     this.orderCounter = 1000
     this.pendingOrders = new Map()
+    this.setupWebSocketHandlers()
+  }
+
+  setupWebSocketHandlers() {
+    // Listen for order updates from server
+    websocketService.on('order_update', (data) => {
+      const existingIndex = this.orders.findIndex(o => o.id === data.orderId)
+      if (existingIndex >= 0) {
+        this.orders[existingIndex] = { ...this.orders[existingIndex], ...data }
+      } else {
+        this.orders.unshift(data)
+      }
+      
+      window.dispatchEvent(new CustomEvent('order-updated', { detail: data }))
+    })
   }
 
   /**
    * Place a buy order
-   * @param {string} pair - Trading pair
-   * @param {number} volume - Order volume
-   * @param {string} type - Order type (market/limit)
-   * @param {number} price - Limit price (required for limit orders)
-   * @returns {Promise<Object>}
    */
   async buy(pair, volume, type = OrderType.MARKET, price = null) {
     return this.placeOrder(pair, OrderSide.BUY, volume, type, price)
@@ -30,27 +41,16 @@ class TradingService {
 
   /**
    * Place a sell order
-   * @param {string} pair - Trading pair
-   * @param {number} volume - Order volume
-   * @param {string} type - Order type (market/limit)
-   * @param {number} price - Limit price (required for limit orders)
-   * @returns {Promise<Object>}
    */
   async sell(pair, volume, type = OrderType.MARKET, price = null) {
     return this.placeOrder(pair, OrderSide.SELL, volume, type, price)
   }
 
   /**
-   * Place an order
-   * @param {string} pair - Trading pair
-   * @param {string} side - 'buy' or 'sell'
-   * @param {number} volume - Order volume
-   * @param {string} type - Order type
-   * @param {number} price - Limit price
-   * @returns {Promise<Object>}
+   * Place an order via kraken CLI
    */
   async placeOrder(pair, side, volume, type, price = null) {
-    // Validate order parameters
+    // Validate
     if (type === OrderType.LIMIT && !price) {
       throw new Error('Limit orders require a price parameter')
     }
@@ -59,126 +59,131 @@ class TradingService {
       throw new Error('Volume must be greater than 0')
     }
     
-    // Simulate network delay and order routing
-    await new Promise(resolve => setTimeout(resolve, 200))
-    
-    const executionPrice = type === OrderType.MARKET 
-      ? await this.getMarketPrice(pair)
-      : price
-    
-    const orderId = `KB-${++this.orderCounter}-${Math.random().toString(36).substr(2, 3).toUpperCase()}`
-    const timeFormatted = new Date().toTimeString().split(' ')[0]
-    
-    const order = {
-      id: orderId,
-      pair,
-      side: side.toUpperCase(),
-      type,
-      volume,
-      price: executionPrice,
-      status: ExecutionStatus.EXECUTED,
-      mode: krakenCliService.getMode(),
-      timestamp: Date.now(),
-      timeFormatted
+    try {
+      // Send order through kraken CLI service
+      const result = await krakenCliService.placeOrder(side, pair, volume, type, price)
+      
+      const order = {
+        id: result.order_id,
+        pair,
+        side: side.toUpperCase(),
+        type,
+        volume,
+        price: result.price || price,
+        status: result.status || ExecutionStatus.EXECUTED,
+        mode: krakenCliService.getMode(),
+        timestamp: Date.now(),
+        timeFormatted: new Date().toTimeString().split(' ')[0]
+      }
+      
+      // Update account balance
+      await accountService.refreshBalances()
+      
+      // Store order
+      this.orders.unshift(order)
+      if (this.orders.length > 100) this.orders.pop()
+      
+      // Add to execution ledger
+      const ledgerEntry = {
+        id: order.id,
+        timestamp: order.timeFormatted,
+        type: `${side.toUpperCase()} ${type.toUpperCase()}`,
+        pair,
+        volume: `${volume} ${this.extractAsset(pair)}`,
+        price: `$${order.price.toLocaleString(undefined, { minimumFractionDigits: 2 })}`,
+        mode: order.mode.toUpperCase(),
+        status: 'EXECUTED'
+      }
+      executionService.addTrade(ledgerEntry)
+      
+      // Dispatch event
+      window.dispatchEvent(new CustomEvent('order-executed', { detail: order }))
+      
+      return order
+    } catch (error) {
+      console.error('[Trading] Order failed:', error)
+      throw error
     }
-    
-    // Update account balance
-    await accountService.updateBalance(side, this.extractAsset(pair), volume, executionPrice, krakenCliService.getMode())
-    
-    // Store order
-    this.orders.unshift(order)
-    
-    // Keep only last 100 orders
-    if (this.orders.length > 100) this.orders.pop()
-    
-    // Add to execution ledger via service
-    const ledgerEntry = {
-      id: orderId,
-      timestamp: timeFormatted,
-      type: `${side.toUpperCase()} ${type.toUpperCase()}`,
-      pair: pair,
-      volume: `${volume} ${this.extractAsset(pair)}`,
-      price: `$${executionPrice.toLocaleString(undefined, { minimumFractionDigits: 2 })}`,
-      mode: krakenCliService.getMode().toUpperCase(),
-      status: 'EXECUTED'
-    }
-    executionService.addTrade(ledgerEntry)
-    
-    // Dispatch event for UI updates
-    window.dispatchEvent(new CustomEvent('order-executed', { detail: order }))
-    
-    return order
   }
 
   /**
    * Cancel an order
-   * @param {string} orderId - Order ID
-   * @returns {Promise<boolean>}
    */
   async cancelOrder(orderId) {
-    await new Promise(resolve => setTimeout(resolve, 100))
-    
-    const order = this.orders.find(o => o.id === orderId)
-    if (order && order.status === ExecutionStatus.PENDING) {
-      order.status = ExecutionStatus.CANCELLED
+    try {
+      // Send cancel request via WebSocket
+      const result = await new Promise((resolve, reject) => {
+        const requestId = `cancel_${Date.now()}`
+        
+        const timeout = setTimeout(() => {
+          reject(new Error('Cancel request timeout'))
+        }, 10000)
+        
+        const handler = websocketService.on('order_cancelled', (data) => {
+          if (data.orderId === orderId) {
+            clearTimeout(timeout)
+            handler() // Unsubscribe
+            resolve(data)
+          }
+        })
+        
+        websocketService.send({
+          type: 'cancel_order',
+          orderId,
+          requestId
+        })
+      })
       
-      // Add cancellation to ledger
-      const ledgerEntry = {
-        id: orderId,
-        timestamp: new Date().toTimeString().split(' ')[0],
-        type: 'CANCELLED',
-        pair: order.pair,
-        volume: `${order.volume} ${this.extractAsset(order.pair)}`,
-        price: `$${order.price.toLocaleString(undefined, { minimumFractionDigits: 2 })}`,
-        mode: order.mode.toUpperCase(),
-        status: 'CANCELLED'
+      const order = this.orders.find(o => o.id === orderId)
+      if (order && order.status === ExecutionStatus.PENDING) {
+        order.status = ExecutionStatus.CANCELLED
+        
+        executionService.addTrade({
+          id: orderId,
+          timestamp: new Date().toTimeString().split(' ')[0],
+          type: 'CANCELLED',
+          pair: order.pair,
+          volume: `${order.volume} ${this.extractAsset(order.pair)}`,
+          price: `$${order.price.toLocaleString(undefined, { minimumFractionDigits: 2 })}`,
+          mode: order.mode.toUpperCase(),
+          status: 'CANCELLED'
+        })
+        
+        window.dispatchEvent(new CustomEvent('order-cancelled', { detail: order }))
       }
-      executionService.addTrade(ledgerEntry)
-      
-      window.dispatchEvent(new CustomEvent('order-cancelled', { detail: order }))
       return true
+    } catch (error) {
+      console.error('[Trading] Cancel failed:', error)
+      return false
     }
-    return false
   }
 
   /**
    * Cancel all open orders
-   * @returns {Promise<number>}
    */
   async cancelAllOrders() {
-    await new Promise(resolve => setTimeout(resolve, 150))
-    
     const openOrders = this.orders.filter(o => o.status === ExecutionStatus.PENDING)
-    openOrders.forEach(order => {
-      order.status = ExecutionStatus.CANCELLED
-    })
-    
-    window.dispatchEvent(new CustomEvent('orders-cancelled', { detail: { count: openOrders.length } }))
-    return openOrders.length
+    const results = await Promise.all(openOrders.map(o => this.cancelOrder(o.id)))
+    window.dispatchEvent(new CustomEvent('orders-cancelled', { detail: { count: results.filter(Boolean).length } }))
+    return results.filter(Boolean).length
   }
 
   /**
    * Get all orders
-   * @returns {Promise<Array>}
    */
   async getOrders() {
-    await new Promise(resolve => setTimeout(resolve, 50))
     return [...this.orders]
   }
 
   /**
    * Get open orders
-   * @returns {Promise<Array>}
    */
   async getOpenOrders() {
-    await new Promise(resolve => setTimeout(resolve, 50))
     return this.orders.filter(o => o.status === ExecutionStatus.PENDING)
   }
 
   /**
-   * Get current market price for a pair
-   * @param {string} pair - Trading pair
-   * @returns {Promise<number>}
+   * Get market price
    */
   async getMarketPrice(pair) {
     const ticker = await marketDataService.getTicker(pair)
@@ -187,8 +192,6 @@ class TradingService {
 
   /**
    * Extract base asset from pair
-   * @param {string} pair - Trading pair
-   * @returns {string}
    */
   extractAsset(pair) {
     return pair.split('/')[0].replace('x', '')

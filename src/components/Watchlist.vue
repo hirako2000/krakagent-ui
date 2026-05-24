@@ -11,7 +11,23 @@
         <span class="text-[10px] text-slate-400 bg-slate-800 px-2 py-0.5 rounded font-mono uppercase">Crypto Price</span>
       </div>
       
-      <div class="space-y-3">
+      <div v-if="isLoading" class="space-y-3">
+        <div v-for="i in 3" :key="i" class="flex justify-between items-center p-2 rounded bg-slate-950/40 border border-slate-800/60">
+          <div class="flex items-center space-x-2">
+            <div class="w-7 h-7 rounded bg-slate-800/50 animate-pulse"></div>
+            <div>
+              <div class="w-16 h-4 bg-slate-800/50 rounded animate-pulse"></div>
+              <div class="w-12 h-3 bg-slate-800/50 rounded mt-1 animate-pulse"></div>
+            </div>
+          </div>
+          <div class="text-right">
+            <div class="w-20 h-4 bg-slate-800/50 rounded animate-pulse"></div>
+            <div class="w-12 h-3 bg-slate-800/50 rounded mt-1 animate-pulse"></div>
+          </div>
+        </div>
+      </div>
+      
+      <div v-else class="space-y-3">
         <div v-for="asset in assets" :key="asset.pair" class="flex justify-between items-center p-2 rounded bg-slate-950/40 border border-slate-800/60 hover:border-slate-700 transition-colors">
           <div class="flex items-center space-x-2">
             <div :class="['w-7 h-7 rounded flex items-center justify-center font-bold font-mono text-xs', asset.iconBg]">
@@ -23,9 +39,17 @@
             </div>
           </div>
           <div class="text-right">
-            <div class="text-sm font-bold font-mono text-white">${{ asset.price }}</div>
-            <div :class="['text-[10px] font-mono font-medium', asset.change >= 0 ? 'text-emerald-400' : 'text-rose-400']">
-              {{ asset.change >= 0 ? '+' : '' }}{{ asset.change }}%
+            <div v-if="asset.price === null || asset.price === 'N/A'" class="flex justify-end">
+              <svg class="w-4 h-4 animate-spin text-cyan-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+              </svg>
+            </div>
+            <div v-else>
+              <div class="text-sm font-bold font-mono text-white">${{ asset.price }}</div>
+              <div :class="['text-[10px] font-mono font-medium', asset.change >= 0 ? 'text-emerald-400' : 'text-rose-400']">
+                {{ asset.change >= 0 ? '+' : '' }}{{ asset.change }}%
+              </div>
             </div>
           </div>
         </div>
@@ -33,9 +57,9 @@
     </div>
 
     <div class="mt-4 pt-3 border-t border-slate-800 flex justify-between items-center text-[11px] text-slate-500">
-      <span>WS Streams Connected</span>
-      <span class="flex items-center gap-1.5 font-mono text-cyan-400">
-        <span class="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-ping"></span>
+      <span>WS Streams</span>
+      <span class="flex items-center gap-1.5 font-mono" :class="isConnected ? 'text-emerald-400' : 'text-amber-400'">
+        <span class="w-1.5 h-1.5 rounded-full" :class="isConnected ? 'bg-emerald-400' : 'bg-amber-400 animate-pulse'"></span>
         {{ isConnected ? 'Live' : 'Connecting...' }}
       </span>
     </div>
@@ -47,12 +71,13 @@ import { ref, onMounted, onUnmounted, computed } from 'vue'
 import { marketDataService, SUPPORTED_ASSETS } from '../services/marketData.service'
 
 const assets = ref([])
+const isLoading = ref(true)
 let unsubscribePrices = null
 
 const isConnected = computed(() => marketDataService.isConnected())
 
 const formatPrice = (price) => {
-  if (price === undefined || price === null) return 'N/A'
+  if (price === undefined || price === null) return null
   return price.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 
@@ -61,32 +86,31 @@ const updateAssetPrice = (pair, tickerData) => {
   if (asset && tickerData && tickerData.last !== undefined && tickerData.last !== null) {
     asset.price = formatPrice(tickerData.last)
     asset.change = tickerData.change24h?.toFixed(2) || '0.00'
-  } else if (asset) {
-    asset.price = 'N/A'
-    asset.change = 'N/A'
   }
 }
 
 const initializeAssets = async () => {
+  isLoading.value = true
   const initialAssets = []
   for (const assetConfig of SUPPORTED_ASSETS) {
     try {
       const ticker = await marketDataService.getTicker(assetConfig.pair)
       initialAssets.push({
         ...assetConfig,
-        price: ticker.last !== null ? formatPrice(ticker.last) : 'N/A',
-        change: ticker.change24h !== null ? ticker.change24h.toFixed(2) : 'N/A'
+        price: ticker.last !== null ? formatPrice(ticker.last) : null,
+        change: ticker.change24h !== null ? ticker.change24h.toFixed(2) : null
       })
     } catch (error) {
       console.error(`Failed to load ${assetConfig.pair}:`, error)
       initialAssets.push({
         ...assetConfig,
-        price: 'N/A',
-        change: 'N/A'
+        price: null,
+        change: null
       })
     }
   }
   assets.value = initialAssets
+  isLoading.value = false
 }
 
 onMounted(async () => {

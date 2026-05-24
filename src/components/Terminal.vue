@@ -5,28 +5,57 @@
         <span class="w-2 h-2 rounded bg-cyan-400"></span>
         Kraken CLI Terminal Bridge
       </span>
-      <button class="text-xs cursor-pointer text-slate-500 hover:text-slate-300 font-mono" @click="clearTerminal">
-        [Clear]
-      </button>
+      <div class="flex items-center gap-3">
+        <!-- Format Toggle -->
+        <div class="flex items-center gap-2 text-xs">
+          <span class="text-slate-500">Output:</span>
+          <button 
+            @click="outputFormat = 'json'" 
+            :class="outputFormat === 'json' ? 'bg-cyan-500/20 text-cyan-400 border-cyan-500' : 'bg-slate-800 text-slate-400 border-slate-700'"
+            class="px-2 py-0.5 rounded border text-xs font-mono transition-all"
+          >
+            JSON
+          </button>
+          <button 
+            @click="outputFormat = 'table'" 
+            :class="outputFormat === 'table' ? 'bg-cyan-500/20 text-cyan-400 border-cyan-500' : 'bg-slate-800 text-slate-400 border-slate-700'"
+            class="px-2 py-0.5 rounded border text-xs font-mono transition-all"
+          >
+            TABLE
+          </button>
+        </div>
+        <button class="text-xs cursor-pointer text-slate-500 hover:text-slate-300 font-mono" @click="clearTerminal">
+          [Clear]
+        </button>
+      </div>
     </div>
     
     <div ref="terminalBody" class="p-3 bg-slate-950 font-mono text-xs text-slate-300 overflow-y-auto flex-grow space-y-2">
-      <p class="text-slate-500">Welcome to Kraken-CLI mock interface.</p>
+      <!-- Welcome message and help text -->
+      <p class="text-slate-500">Welcome to Kraken-CLI interface.</p>
       <p class="text-slate-500">
-        Run direct mock commands here. Examples: 
-        <button @click="injectCommand('kraken paper balance')" class="text-cyan-400 underline decoration-dotted font-mono">kraken paper balance</button> or 
-        <button @click="injectCommand('kraken ticker BTCUSD')" class="text-cyan-400 underline decoration-dotted font-mono">kraken ticker BTCUSD</button>
+        Run CLI commands here. Examples: 
+        <button @click="injectCommand('paper balance')" class="text-cyan-400 underline decoration-dotted font-mono">paper balance</button> | 
+        <button @click="injectCommand('ticker BTC/USD')" class="text-cyan-400 underline decoration-dotted font-mono">ticker BTC/USD</button> |
+        <button @click="injectCommand('paper status')" class="text-cyan-400 underline decoration-dotted font-mono">paper status</button>
       </p>
+      <p class="text-slate-500 text-xs mt-1">
+        💡 Tip: Use <span class="text-cyan-400">paper reset</span> to reset your paper trading account
+      </p>
+      
+      <!-- Command history display -->
       <div v-for="(entry, idx) in terminalHistory" :key="idx">
         <p class="text-white font-semibold" v-if="entry.type === 'command'">
           <span class="text-slate-500">kraken_node ~/</span> {{ entry.content }}
         </p>
-        <pre v-if="entry.type === 'output'" class="bg-slate-900/40 p-2 rounded text-[11px] border border-slate-800/60 mt-1 font-mono" :class="entry.outputClass">{{ entry.content }}</pre>
+        <pre v-if="entry.type === 'output'" class="bg-slate-900/40 p-2 rounded text-[11px] border border-slate-800/60 mt-1 font-mono overflow-x-auto whitespace-pre-wrap" :class="entry.outputClass">{{ entry.content }}</pre>
       </div>
+      
+      <!-- Input prompt line -->
       <p class="text-slate-300">kraken_node ~/ <span class="animate-pulse">_</span></p>
     </div>
     
-    <form @submit.prevent="executeCommand" class="bg-slate-950 border-t border-slate-850 p-2 flex gap-1">
+    <form @submit.prevent="executeCommand" class="bg-slate-950 border-t border-slate-800 p-2 flex gap-1">
       <span class="text-slate-500 font-mono text-xs py-1.5 pl-2 select-none">$</span>
       <input 
         ref="terminalInput"
@@ -35,7 +64,9 @@
         class="bg-transparent border-0 text-xs font-mono text-cyan-400 focus:outline-none focus:ring-0 flex-grow py-1.5 px-1" 
         placeholder="Type kraken command..." 
         autocomplete="off">
-      <button type="submit" class="bg-slate-850 hover:bg-slate-800 text-slate-300 text-xs cursor-pointer font-mono py-1 px-3 border border-slate-850 rounded">RUN</button>
+      <button type="submit" class="bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs cursor-pointer font-mono py-1 px-3 border border-slate-700 rounded transition-all">
+        RUN
+      </button>
     </form>
   </div>
 </template>
@@ -43,15 +74,14 @@
 <script setup>
 import { ref, nextTick } from 'vue'
 import { useToast } from '../composables/useToast'
-import { marketDataService } from '../services/marketData.service'
-import { tradingService } from '../services/trading.service'
-import { accountService } from '../services/account.service'
+import { krakenCliService } from '../services/krakenCli.service'
 
 const { show: showToast } = useToast()
 const terminalBody = ref(null)
 const terminalInput = ref(null)
 const currentCommand = ref('')
 const terminalHistory = ref([])
+const outputFormat = ref('json')
 
 const scrollToBottom = async () => {
   await nextTick()
@@ -64,72 +94,53 @@ const executeCommand = async () => {
   const cmd = currentCommand.value.trim()
   if (!cmd) return
 
+  // Add command to history
   terminalHistory.value.push({ type: 'command', content: cmd })
+  const commandToExecute = currentCommand.value
   currentCommand.value = ''
   await scrollToBottom()
 
-  let output = ''
-  let outputClass = 'text-emerald-400'
-
-  if (cmd === 'kraken paper balance') {
-    const balance = await accountService.getBalance('paper')
-    output = JSON.stringify({
-      currency: "USD",
-      trading_balance: balance.USD.toFixed(2),
-      margin_balance: "0.00",
-      equity: balance.totalValue.toFixed(2),
-      holding_assets: {
-        BTC: balance.BTC?.toFixed(8) || "0.00000000",
-        xAAPL: balance.xAAPL?.toFixed(2) || "0.00"
+  try {
+    const result = await krakenCliService.execute(commandToExecute, outputFormat.value)
+    
+    let outputText = ''
+    let outputClass = 'text-emerald-400'
+    
+    if (result.output) {
+      if (outputFormat.value === 'json') {
+        outputText = JSON.stringify(result.output, null, 2)
+      } else {
+        // Handle text output
+        if (typeof result.output === 'object' && result.output.text) {
+          outputText = result.output.text
+        } else if (typeof result.output === 'string') {
+          outputText = result.output
+        } else {
+          outputText = JSON.stringify(result.output, null, 2)
+        }
       }
-    }, null, 2)
-  } else if (cmd.startsWith('kraken ticker')) {
-    const parts = cmd.split(' ')
-    const pair = parts[2] || 'BTCUSD'
-    const normalizedPair = pair.includes('/') ? pair : `${pair.slice(0, 3)}${pair.slice(3)}`
-    const ticker = await marketDataService.getTicker(normalizedPair)
-    output = JSON.stringify({
-      pair: pair,
-      ask: [ticker.ask.toFixed(2), "1", "1.000"],
-      bid: [ticker.bid.toFixed(2), "1", "1.000"],
-      last_trade: [ticker.last.toFixed(2), "0.05"]
-    }, null, 2)
-  } else if (cmd === 'help') {
-    outputClass = 'text-slate-300'
-    output = `Available mock CLI operations:
-- kraken paper balance : View account balances.
-- kraken ticker BTCUSD : Fetch current bid/ask depths.
-- kraken orderbook BTCUSD : Return full buy/sell book.`
-  } else if (cmd.startsWith('kraken order buy')) {
-    const parts = cmd.split(' ')
-    const pair = parts[3] || 'BTC/USD'
-    const volume = parseFloat(parts[4]) || 0.01
-    const order = await tradingService.buy(pair, volume)
-    output = JSON.stringify({
-      success: true,
-      order_id: order.id,
-      status: "executed",
-      message: `Order placed successfully (${order.mode} mode)`
-    }, null, 2)
-    showToast('Order Executed', `${order.side} ${order.volume} ${order.pair} at $${order.price.toFixed(2)}`, 'success')
-  } else if (cmd.startsWith('kraken order sell')) {
-    const parts = cmd.split(' ')
-    const pair = parts[3] || 'BTCUSD'
-    const volume = parseFloat(parts[4]) || 0.01
-    const order = await tradingService.sell(pair, volume)
-    output = JSON.stringify({
-      success: true,
-      order_id: order.id,
-      status: "executed",
-      message: `Order placed successfully (${order.mode} mode)`
-    }, null, 2)
-    showToast('Order Executed', `${order.side} ${order.volume} ${order.pair} at $${order.price.toFixed(2)}`, 'success')
-  } else {
-    outputClass = 'text-rose-400'
-    output = `Error: unknown command or arguments: "${cmd}". Type "help" to list available actions.`
+    } else if (result.error) {
+      outputText = `Error: ${result.error}`
+      outputClass = 'text-rose-400'
+    } else {
+      outputText = 'Command executed successfully (no output)'
+    }
+    
+    terminalHistory.value.push({ 
+      type: 'output', 
+      content: outputText, 
+      outputClass 
+    })
+  } catch (error) {
+    console.error('[Terminal] Command failed:', error)
+    terminalHistory.value.push({ 
+      type: 'output', 
+      content: `Error: ${error.message}`, 
+      outputClass: 'text-rose-400' 
+    })
+    showToast('Command Failed', error.message, 'error')
   }
-
-  terminalHistory.value.push({ type: 'output', content: output, outputClass })
+  
   await scrollToBottom()
   terminalInput.value?.focus()
 }
