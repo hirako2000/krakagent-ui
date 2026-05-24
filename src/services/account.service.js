@@ -86,11 +86,9 @@ class AccountService {
      * Get portfolio with USD values for each asset
      * @returns {Promise<Object>} - { assets: [{asset, amount, valueUsd, price}], totalValue }
      */
-    // Replace the debouncing code with a silent version
     async getPortfolioWithValues() {
         // Prevent concurrent calls
         if (this.isUpdatingPortfolio) {
-            // Silently return last known portfolio - no log spam
             return this.lastPortfolio || { assets: [], totalValue: 0, timestamp: Date.now() }
         }
 
@@ -98,6 +96,7 @@ class AccountService {
 
         try {
             const balance = await this.getRawBalance(TradingMode.PAPER)
+            console.log('[Account] Portfolio balance:', balance)
 
             const assets = []
             let totalValue = 0
@@ -111,34 +110,41 @@ class AccountService {
                 if (asset === 'USD') {
                     valueUsd = amount
                     price = 1
-                } else {
-                    let pair = ''
-                    if (asset === 'BTC') pair = 'BTCUSD'
-                    else if (asset === 'ETH') pair = 'ETHUSD'
-                    else if (asset === 'SOL') pair = 'SOLUSD'
-                    else if (asset === 'USDT') pair = 'USDTUSD'
-                    else pair = `${asset}/USD`
-
-                    try {
-                        const ticker = await marketDataService.getTicker(pair)
-                        price = ticker.last || 0
-                        valueUsd = amount * price
-                    } catch (error) {
-                        // Silent fail - don't log every time
-                        price = 0
-                        valueUsd = 0
-                    }
-                }
-
-                if (valueUsd > 0) {
-                    totalValue += valueUsd
                     assets.push({
                         asset,
                         amount,
                         price,
                         valueUsd,
-                        displayName: asset === 'USD' ? 'USD (Cash)' : asset
+                        displayName: 'USD (Cash)'
                     })
+                    totalValue += valueUsd
+                    console.log(`[Account] USD: amount=${amount}, value=${valueUsd}`)
+                } else {
+                    // Build trading pair (e.g., BTC -> BTCUSD)
+                    const pair = `${asset}USD`
+                    console.log(`[Account] Getting price for ${asset} using pair: ${pair}`)
+
+                    try {
+                        const ticker = await marketDataService.getTicker(pair)
+                        console.log(`[Account] Ticker for ${asset}:`, ticker)
+                        price = ticker.last || 0
+                        valueUsd = amount * price
+
+                        if (valueUsd > 0) {
+                            assets.push({
+                                asset,
+                                amount,
+                                price,
+                                valueUsd,
+                                displayName: asset
+                            })
+                            totalValue += valueUsd
+                            console.log(`[Account] ${asset}: amount=${amount}, price=${price}, value=${valueUsd}`)
+                        }
+                    } catch (error) {
+                        console.error(`[Account] Failed to get price for ${asset}:`, error)
+                        // Don't add asset if we can't get price
+                    }
                 }
             }
 
@@ -150,6 +156,7 @@ class AccountService {
                 timestamp: Date.now()
             }
 
+            console.log('[Account] Final portfolio:', this.lastPortfolio)
             return this.lastPortfolio
         } catch (error) {
             console.error('[Account] Failed to get portfolio with values:', error)
@@ -158,6 +165,7 @@ class AccountService {
             this.isUpdatingPortfolio = false
         }
     }
+
 
     /**
      * Get paper account status
@@ -233,57 +241,57 @@ class AccountService {
      * @returns {Promise<Object>} - { labels: [], values: [], totalPnL: number }
      */
     async getCumulativePnL() {
-    try {
-        const result = await krakenCliService.execute('paper history')
-        let historyData = result
-        if (result.output) {
-        historyData = result.output
+        try {
+            const result = await krakenCliService.execute('paper history')
+            let historyData = result
+            if (result.output) {
+                historyData = result.output
+            }
+
+            if (!historyData.trades || !Array.isArray(historyData.trades)) {
+                return { labels: [], values: [], totalPnL: 0 }
+            }
+
+            // Sort trades by time ascending (oldest first for cumulative calculation)
+            const trades = [...historyData.trades].sort((a, b) => {
+                return new Date(a.time) - new Date(b.time)
+            })
+
+            const labels = []
+            const values = []
+            let cumulativePnL = 0
+
+            // Calculate P&L for each trade (realized P&L is in the trade data)
+            for (const trade of trades) {
+                // For buy trades, cost is negative impact on P&L
+                // For sell trades, revenue is positive impact
+                // P&L = (price * volume) for sell, minus (price * volume) for buy
+                let tradePnL = 0
+                if (trade.side === 'sell') {
+                    tradePnL = trade.price * trade.volume
+                    cumulativePnL += tradePnL
+                } else if (trade.side === 'buy') {
+                    tradePnL = - (trade.price * trade.volume)
+                    cumulativePnL += tradePnL
+                }
+
+                // Format date nicely
+                const date = new Date(trade.time)
+                const dateStr = `${date.getMonth() + 1}/${date.getDate()} ${date.getHours()}:${String(date.getMinutes()).padStart(2, '0')}`
+                labels.push(dateStr)
+                values.push(cumulativePnL)
+            }
+
+            return {
+                labels,
+                values,
+                totalPnL: cumulativePnL,
+                tradeCount: trades.length
+            }
+        } catch (error) {
+            console.error('[Account] Failed to get cumulative PnL:', error)
+            return { labels: [], values: [], totalPnL: 0, tradeCount: 0 }
         }
-        
-        if (!historyData.trades || !Array.isArray(historyData.trades)) {
-        return { labels: [], values: [], totalPnL: 0 }
-        }
-        
-        // Sort trades by time ascending (oldest first for cumulative calculation)
-        const trades = [...historyData.trades].sort((a, b) => {
-        return new Date(a.time) - new Date(b.time)
-        })
-        
-        const labels = []
-        const values = []
-        let cumulativePnL = 0
-        
-        // Calculate P&L for each trade (realized P&L is in the trade data)
-        for (const trade of trades) {
-        // For buy trades, cost is negative impact on P&L
-        // For sell trades, revenue is positive impact
-        // P&L = (price * volume) for sell, minus (price * volume) for buy
-        let tradePnL = 0
-        if (trade.side === 'sell') {
-            tradePnL = trade.price * trade.volume
-            cumulativePnL += tradePnL
-        } else if (trade.side === 'buy') {
-            tradePnL = - (trade.price * trade.volume)
-            cumulativePnL += tradePnL
-        }
-        
-        // Format date nicely
-        const date = new Date(trade.time)
-        const dateStr = `${date.getMonth()+1}/${date.getDate()} ${date.getHours()}:${String(date.getMinutes()).padStart(2,'0')}`
-        labels.push(dateStr)
-        values.push(cumulativePnL)
-        }
-        
-        return {
-        labels,
-        values,
-        totalPnL: cumulativePnL,
-        tradeCount: trades.length
-        }
-    } catch (error) {
-        console.error('[Account] Failed to get cumulative PnL:', error)
-        return { labels: [], values: [], totalPnL: 0, tradeCount: 0 }
-    }
     }
 
     /**

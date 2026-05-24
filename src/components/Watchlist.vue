@@ -68,7 +68,14 @@
 
 <script setup>
 import { ref, onMounted, onUnmounted, computed } from 'vue'
-import { marketDataService, SUPPORTED_ASSETS } from '../services/marketData.service'
+import { marketDataService } from '../services/marketData.service'
+
+// Only show BTC, ETH, SOL
+const WATCHLIST_ASSETS = [
+  { pair: 'BTCUSD', symbol: '₿', type: 'Crypto Asset', iconBg: 'bg-amber-500/10 text-amber-500 border border-amber-500/25' },
+  { pair: 'ETHUSD', symbol: 'Ξ', type: 'Crypto Asset', iconBg: 'bg-indigo-500/10 text-indigo-400 border border-indigo-500/25' },
+  { pair: 'SOLUSD', symbol: '◎', type: 'Crypto Asset', iconBg: 'bg-purple-500/10 text-purple-400 border border-purple-500/25' }
+]
 
 const assets = ref([])
 const isLoading = ref(true)
@@ -92,7 +99,8 @@ const updateAssetPrice = (pair, tickerData) => {
 const initializeAssets = async () => {
   isLoading.value = true
   const initialAssets = []
-  for (const assetConfig of SUPPORTED_ASSETS) {
+  
+  for (const assetConfig of WATCHLIST_ASSETS) {
     try {
       const ticker = await marketDataService.getTicker(assetConfig.pair)
       initialAssets.push({
