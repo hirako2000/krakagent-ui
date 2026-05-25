@@ -52,14 +52,14 @@
           <button 
             @click="orderType = 'market'"
             :class="orderType === 'market' ? 'bg-cyan-500/20 text-cyan-400 border-cyan-500' : 'bg-slate-900 text-slate-400 border-slate-700'"
-            class="flex-1 px-3 py-2 rounded-lg border text-sm font-mono transition-all"
+            class="flex-1 px-3 py-2 rounded-lg cursor-pointer border text-sm font-mono transition-all"
           >
             Market
           </button>
           <button 
             @click="orderType = 'limit'"
             :class="orderType === 'limit' ? 'bg-cyan-500/20 text-cyan-400 border-cyan-500' : 'bg-slate-900 text-slate-400 border-slate-700'"
-            class="flex-1 px-3 py-2 rounded-lg border text-sm font-mono transition-all"
+            class="flex-1 px-3 py-2 rounded-lg cursor-pointer border text-sm font-mono transition-all"
           >
             Limit
           </button>
@@ -174,14 +174,14 @@
         <button 
           @click="executeOrder('buy')" 
           :disabled="isExecuting || usdAmount <= 0 || (orderType === 'limit' && limitPrice <= 0)"
-          class="flex-1 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 font-mono font-semibold py-2 rounded-lg border border-emerald-500/30 transition-all disabled:opacity-50 disabled:cursor-not-allowed text-sm uppercase tracking-wider"
+          class="flex-1 bg-emerald-500/10 cursor-pointer hover:bg-emerald-500/20 text-emerald-400 font-mono font-semibold py-2 rounded-lg border border-emerald-500/30 transition-all disabled:opacity-50 disabled:cursor-not-allowed text-sm uppercase tracking-wider"
         >
           {{ isExecuting ? '...' : 'Buy' }}
         </button>
         <button 
           @click="executeOrder('sell')" 
           :disabled="isExecuting || usdAmount <= 0 || (orderType === 'limit' && limitPrice <= 0)"
-          class="flex-1 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 font-mono font-semibold py-2 rounded-lg border border-rose-500/30 transition-all disabled:opacity-50 disabled:cursor-not-allowed text-sm uppercase tracking-wider"
+          class="flex-1 bg-rose-500/10 cursor-pointer hover:bg-rose-500/20 text-rose-400 font-mono font-semibold py-2 rounded-lg border border-rose-500/30 transition-all disabled:opacity-50 disabled:cursor-not-allowed text-sm uppercase tracking-wider"
         >
           {{ isExecuting ? '...' : 'Sell' }}
         </button>
