@@ -2,10 +2,10 @@
   <!-- Asset Allocation Chart -->
   <div class="bg-slate-800/50 backdrop-blur-sm rounded-lg border border-slate-700 p-6">
     <div class="flex justify-between items-center mb-4">
-      <h3 class="text-lg font-semibold text-white">Asset Allocation</h3>
+      <h3 class="text-md font-semibold text-white">Asset Allocation</h3>
       <button 
         @click="refreshAllocationChart" 
-        class="text-xs text-cyan-400 hover:text-cyan-300 transition-colors flex items-center gap-1"
+        class="text-xs cursor-pointer text-cyan-400 hover:text-cyan-300 transition-colors flex items-center gap-1"
         :disabled="isRefreshingAllocation"
       >
         <svg v-if="!isRefreshingAllocation" class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -42,6 +42,8 @@
 import { ref, onMounted, onUnmounted, nextTick } from 'vue'
 import Chart from 'chart.js/auto'
 import { accountService } from '../services/account.service'
+import { marketDataService } from '../services/marketData.service'
+import { websocketService } from '../services/websocket.service'
 
 const allocationChartCanvas = ref(null)
 let allocationChart = null
@@ -54,9 +56,33 @@ const generateChartColors = (count) => {
   return colors.slice(0, count)
 }
 
-const loadAllocationData = async () => {
+const loadAllocationDataFresh = async () => {
   try {
-    const assets = await accountService.getAllocations()
+    // Wait for WebSocket connection first
+    if (!websocketService.isConnected) {
+      await websocketService.connect()
+    }
+    
+    // Wait for market data service to be ready
+    await marketDataService.init()
+    
+    // Small delay to ensure first balance arrives
+    await new Promise(resolve => setTimeout(resolve, 1000))
+    
+    // Retry up to 3 times if no assets found
+    let retries = 0
+    let assets = []
+    
+    while (retries < 3 && assets.length === 0) {
+      const portfolio = await accountService.getPortfolioWithValues()
+      assets = portfolio.assets || []
+      
+      if (assets.length === 0) {
+        await new Promise(resolve => setTimeout(resolve, 1000))
+        retries++
+      }
+    }
+    
     allocationData.value = assets
     return assets
   } catch (error) {
@@ -68,12 +94,14 @@ const loadAllocationData = async () => {
 
 const drawChart = () => {
   const ctx = allocationChartCanvas.value?.getContext('2d')
-  if (!ctx || allocationData.value.length === 0) return
-  
-  if (allocationChart) allocationChart.destroy()
+  if (!ctx) return
   
   const validAssets = allocationData.value.filter(a => a.valueUsd > 0)
-  if (validAssets.length === 0) return
+  if (validAssets.length === 0) {
+    return
+  }
+  
+  if (allocationChart) allocationChart.destroy()
   
   const labels = validAssets.map(a => a.displayName || a.asset)
   const values = validAssets.map(a => a.valueUsd)
@@ -115,7 +143,7 @@ const refreshAllocationChart = async () => {
   isRefreshingAllocation.value = true
   isLoadingAllocation.value = true
   try {
-    await loadAllocationData()
+    await loadAllocationDataFresh()
     await nextTick()
     drawChart()
   } finally {
@@ -124,15 +152,29 @@ const refreshAllocationChart = async () => {
   }
 }
 
+// Also refresh when balance updates arrive
+const onBalanceUpdate = () => {
+  refreshAllocationChart()
+}
+
 onMounted(async () => {
   isLoadingAllocation.value = true
-  await loadAllocationData()
-  await nextTick()
-  drawChart()
-  isLoadingAllocation.value = false
+  try {
+    await loadAllocationDataFresh()
+    await nextTick()
+    drawChart()
+  } catch (error) {
+    console.error('Chart mount error:', error)
+  } finally {
+    isLoadingAllocation.value = false
+  }
+  
+  // Listen for balance updates to refresh chart
+  window.addEventListener('balance-updated', onBalanceUpdate)
 })
 
 onUnmounted(() => {
   if (allocationChart) allocationChart.destroy()
+  window.removeEventListener('balance-updated', onBalanceUpdate)
 })
 </script>

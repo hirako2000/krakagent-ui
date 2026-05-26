@@ -1,5 +1,6 @@
 <template>
-  <div class="p-6 mt-6 max-w-6xl mx-auto bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+  <div class="p-6">
+  <div class="max-w-6xl mx-auto bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
     <!-- Header -->
     <div class="px-4 py-3 border-b border-slate-800 flex justify-between items-center">
       <div>
@@ -15,7 +16,7 @@
       <button 
         @click="refreshStrategies" 
         :disabled="isLoading"
-        class="text-[10px] text-slate-400 hover:text-white transition-colors flex items-center gap-1 disabled:opacity-50"
+        class="text-[10px] cursor-pointer text-slate-400 hover:text-white transition-colors flex items-center gap-1 disabled:opacity-50"
       >
         <svg class="w-3 h-3" :class="{ 'animate-spin': isLoading }" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
@@ -72,7 +73,7 @@
           <div class="flex items-center gap-2 ml-4">
             <button 
               @click.stop="openEditModal(strategy)"
-              class="opacity-0 group-hover:opacity-100 text-slate-400 hover:text-blue-400 transition-all p-1"
+              class="opacity-0 cursor-pointer group-hover:opacity-100 text-slate-400 hover:text-blue-400 transition-all p-1"
               title="Edit Strategy"
             >
               <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -81,7 +82,7 @@
             </button>
             <button 
               @click.stop="openDeleteModal(strategy)"
-              class="opacity-0 group-hover:opacity-100 text-slate-400 hover:text-red-400 transition-all p-1"
+              class="opacity-0 cursor-pointer group-hover:opacity-100 text-slate-400 hover:text-red-400 transition-all p-1"
               title="Delete Strategy"
             >
               <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -133,7 +134,7 @@
           <div class="flex gap-2 mt-3 pt-2">
             <button 
               @click="openEditModal(strategy)"
-              class="flex-1 px-3 py-1.5 bg-blue-600/20 hover:bg-blue-600/30 text-blue-400 text-[10px] rounded transition-colors flex items-center justify-center gap-1"
+              class="flex-1 cursor-pointer px-3 py-1.5 bg-blue-600/20 hover:bg-blue-600/30 text-blue-400 text-[10px] rounded transition-colors flex items-center justify-center gap-1"
             >
               <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
@@ -142,7 +143,7 @@
             </button>
             <button 
               @click="openDeleteModal(strategy)"
-              class="flex-1 px-3 py-1.5 bg-red-600/20 hover:bg-red-600/30 text-red-400 text-[10px] rounded transition-colors flex items-center justify-center gap-1"
+              class="flex-1 cursor-pointer px-3 py-1.5 bg-red-600/20 hover:bg-red-600/30 text-red-400 text-[10px] rounded transition-colors flex items-center justify-center gap-1"
             >
               <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
@@ -285,6 +286,7 @@
       </div>
     </div>
   </div>
+</div>
 </template>
 
 <script setup>

@@ -2,8 +2,8 @@
   <section class="bg-[#060a14] border-b border-slate-800/80 px-6 py-4">
     <!-- Skeleton Loading State -->
     <div v-if="isLoading" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-4">
-      <div v-for="i in 6" :key="i">
-        <div class="w-24 h-3 bg-slate-800/50 rounded animate-pulse mb-2"></div>
+      <div v-for="i in 3" :key="i">
+        <div class="w-24 h-4 bg-slate-800/50 rounded animate-pulse mb-2"></div>
         <div class="w-32 h-6 bg-slate-800/50 rounded animate-pulse"></div>
       </div>
     </div>
@@ -60,8 +60,9 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, onUnmounted } from 'vue'
 import { accountService } from '../services/account.service'
+import { websocketService } from '../services/websocket.service'
 import { useRiskManager } from '../composables/useRiskManager'
 
 const { maxDrawdown } = useRiskManager()
@@ -72,6 +73,9 @@ const pnlPercent = ref(0)
 const totalTrades = ref(0)
 const openOrders = ref(0)
 const isLoading = ref(true)
+
+let balanceUpdateHandler = null
+let portfolioUpdateHandler = null
 
 const formatNumber = (num) => {
   if (num === undefined || num === null) return '0.00'
@@ -105,7 +109,40 @@ const loadMetrics = async () => {
   }
 }
 
+const refreshMetrics = async () => {
+  try {
+    const status = await accountService.getPaperStatus()
+    currentValue.value = status.currentValue
+    pnlValue.value = status.unrealizedPnL
+    pnlPercent.value = status.unrealizedPnLPct
+    totalTrades.value = status.totalTrades
+    openOrders.value = status.openOrders
+    
+    const balance = await accountService.getRawBalance('paper')
+    usdBalance.value = balance.USD || 0
+  } catch (error) {
+    console.error('[MetricsBar] Failed to refresh metrics:', error)
+  }
+}
+
 onMounted(async () => {
   await loadMetrics()
+  
+  // Listen for balance updates
+  balanceUpdateHandler = () => refreshMetrics()
+  window.addEventListener('balance-updated', balanceUpdateHandler)
+  
+  // Listen for portfolio updates (when ticker changes)
+  portfolioUpdateHandler = () => refreshMetrics()
+  window.addEventListener('portfolio-updated', portfolioUpdateHandler)
+})
+
+onUnmounted(() => {
+  if (balanceUpdateHandler) {
+    window.removeEventListener('balance-updated', balanceUpdateHandler)
+  }
+  if (portfolioUpdateHandler) {
+    window.removeEventListener('portfolio-updated', portfolioUpdateHandler)
+  }
 })
 </script>

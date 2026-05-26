@@ -8,7 +8,6 @@
           </svg>
           Prompt Strategy Generator
         </h2>
-        <span class="text-[10px] text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded font-mono font-medium">LLM Core Ready</span>
       </div>
       <p class="text-xs text-slate-400 mb-3">Describe your strategy in plain English. The AI will create and activate it automatically.</p>
       
@@ -29,13 +28,6 @@
         </div>
         <div class="text-xs text-slate-300 font-medium">{{ lastGeneratedStrategy.name }}</div>
         <div class="text-[10px] text-slate-400 mt-1 line-clamp-2">{{ lastGeneratedStrategy.description }}</div>
-        <div class="flex gap-2 mt-2">
-          <button 
-            @click="regenerate" 
-            class="w-full text-[10px] bg-slate-700 hover:bg-slate-600 text-white py-1 rounded transition-colors">
-            Regenerate
-          </button>
-        </div>
       </div>
     </div>
 
@@ -75,14 +67,6 @@ const parsePrompt = async () => {
   }
 
   await generateStrategy(promptText.value)
-}
-
-const regenerate = async () => {
-  if (promptText.value.trim()) {
-    // Clear preview first
-    clearPreview()
-    await generateStrategy(promptText.value)
-  }
 }
 
 const clearPreview = () => {

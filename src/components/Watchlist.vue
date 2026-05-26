@@ -8,7 +8,6 @@
           </svg>
           Real-Time Feed
         </h2>
-        <span class="text-[10px] text-slate-400 bg-slate-800 px-2 py-0.5 rounded font-mono uppercase">Crypto Price</span>
       </div>
       
       <div v-if="isLoading" class="space-y-3">
@@ -60,7 +59,7 @@
       <span>WS Streams</span>
       <span class="flex items-center gap-1.5 font-mono" :class="isConnected ? 'text-emerald-400' : 'text-amber-400'">
         <span class="w-1.5 h-1.5 rounded-full" :class="isConnected ? 'bg-emerald-400' : 'bg-amber-400 animate-pulse'"></span>
-        {{ isConnected ? 'Live' : 'Connecting...' }}
+        {{ isConnected ? 'Live Price' : 'Connecting...' }}
       </span>
     </div>
   </div>
@@ -81,7 +80,9 @@ const assets = ref([])
 const isLoading = ref(true)
 let unsubscribePrices = null
 
-const isConnected = computed(() => marketDataService.isConnected())
+const isConnected = computed(() => {
+  return assets.value && assets.value.length > 0 && assets.value[0].price 
+})
 
 const formatPrice = (price) => {
   if (price === undefined || price === null) return null

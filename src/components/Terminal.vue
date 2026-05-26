@@ -12,19 +12,19 @@
           <button 
             @click="outputFormat = 'json'" 
             :class="outputFormat === 'json' ? 'bg-cyan-500/20 text-cyan-400 border-cyan-500' : 'bg-slate-800 text-slate-400 border-slate-700'"
-            class="px-2 py-0.5 rounded border text-xs font-mono transition-all"
+            class="px-2 py-0.5 cursor-pointer rounded border text-xs font-mono transition-all"
           >
             JSON
           </button>
           <button 
             @click="outputFormat = 'table'" 
             :class="outputFormat === 'table' ? 'bg-cyan-500/20 text-cyan-400 border-cyan-500' : 'bg-slate-800 text-slate-400 border-slate-700'"
-            class="px-2 py-0.5 rounded border text-xs font-mono transition-all"
+            class="px-2 py-0.5 cursor-pointer  rounded border text-xs font-mono transition-all"
           >
             TABLE
           </button>
         </div>
-        <button class="text-xs cursor-pointer text-slate-500 hover:text-slate-300 font-mono" @click="clearTerminal">
+        <button class="text-xs cursor-pointer  cursor-pointer text-slate-500 hover:text-slate-300 font-mono" @click="clearTerminal">
           [Clear]
         </button>
       </div>
@@ -161,6 +161,5 @@ const injectCommand = (cmd) => {
 
 const clearTerminal = () => {
   terminalHistory.value = []
-  showToast('Terminal Cleared', 'Command history has been cleared.', 'info')
 }
 </script>

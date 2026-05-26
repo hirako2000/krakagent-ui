@@ -1,11 +1,11 @@
 <template>
-  <header class="border-b border-slate-800 bg-slate-950/80 backdrop-blur-sm px-6 py-3 flex flex-wrap justify-between items-center gap-4 sticky top-0 z-50">
+  <header class="border-b border-slate-800 bg-slate-950/80 backdrop-blur-sm px-2 md:px-4 lg:px-6 py-3 flex flex-wrap justify-between items-center gap-0 md:gap-4 sticky top-0 z-50">
     <!-- Brand Title & Details -->
     <router-link to="/" class="flex items-center space-x-3 hover:opacity-80 transition-opacity group">
       <div class="w-9 h-9 flex items-center justify-center bg-slate-800 rounded-lg group-hover:bg-slate-700 transition-colors">
         <img src="../assets/img/favicon-96x96.png" class="w-7 h-7"/>
       </div>
-      <div>
+      <div class="hidden md:block">
         <div class="flex items-center gap-2">
           <h1 class="text-lg font-bold tracking-tight text-white uppercase">Krakling</h1>
           <span class="text-[0.625rem] bg-kraken-purple/20 text-kraken-purple border border-kraken-purple/30 px-1.5 py-0.5 rounded font-mono">v0.1.0-beta</span>
@@ -51,14 +51,7 @@
     </nav>
 
     <!-- Right side - Mode Switcher & Status -->
-    <div class="flex items-center gap-3">
-      <div class="flex items-center gap-2 bg-slate-900/50 px-3 py-1.5 rounded-lg border border-slate-800">
-        <div class="relative">
-          <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-        </div>
-        <span class="text-[10px] text-slate-400 font-mono">Connected</span>
-      </div>
-
+    <div class="flex items-center gap-3 hidden lg:block">
       <div class="flex items-center bg-slate-900 p-0.5 rounded-xl border border-slate-800">
         <button 
           @click="setMode('paper')"

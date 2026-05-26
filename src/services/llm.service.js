@@ -17,45 +17,31 @@ class LLMService {
             window.dispatchEvent(new CustomEvent('llm-generating', { detail: data }))
         })
 
-        // Handle both response types
+        // Handle strategy generated and added
         websocketService.on('strategy_generated_and_added', (data) => {
             console.log('[LLM] Strategy generated and added:', data)
             
-            const requestId = data.requestId
-            if (requestId && this.pendingRequests.has(requestId)) {
-                const { resolve, timeout } = this.pendingRequests.get(requestId)
+            // Resolve any pending promise
+            if (this.pendingRequests.has('generate')) {
+                const { resolve, timeout } = this.pendingRequests.get('generate')
                 clearTimeout(timeout)
                 resolve(data)
-                this.pendingRequests.delete(requestId)
+                this.pendingRequests.delete('generate')
             }
             
             window.dispatchEvent(new CustomEvent('llm-generated-and-added', { detail: data }))
-        })
-
-        // Keep for backward compatibility
-        websocketService.on('strategy_generated', (data) => {
-            console.log('[LLM] Strategy generated (not added):', data)
-            
-            const requestId = data.requestId
-            if (requestId && this.pendingRequests.has(requestId)) {
-                const { resolve, timeout } = this.pendingRequests.get(requestId)
-                clearTimeout(timeout)
-                resolve(data)
-                this.pendingRequests.delete(requestId)
-            }
-            
-            window.dispatchEvent(new CustomEvent('llm-generated', { detail: data }))
         })
 
         websocketService.on('error', (data) => {
             if (data.message && (data.message.includes('LLM') || data.message.includes('strategy'))) {
                 console.error('[LLM] Error:', data)
                 
-                // Reject any pending requests
-                for (const [requestId, { reject, timeout }] of this.pendingRequests) {
+                // Reject pending generate request
+                if (this.pendingRequests.has('generate')) {
+                    const { reject, timeout } = this.pendingRequests.get('generate')
                     clearTimeout(timeout)
                     reject(new Error(data.message))
-                    this.pendingRequests.delete(requestId)
+                    this.pendingRequests.delete('generate')
                 }
                 
                 window.dispatchEvent(new CustomEvent('llm-error', { detail: data }))
@@ -70,21 +56,25 @@ class LLMService {
      */
     async generateStrategy(description) {
         return new Promise((resolve, reject) => {
-            const requestId = crypto.randomUUID()
+            // Clear any existing pending request
+            if (this.pendingRequests.has('generate')) {
+                const { timeout } = this.pendingRequests.get('generate')
+                clearTimeout(timeout)
+                this.pendingRequests.delete('generate')
+            }
             
             const timeout = setTimeout(() => {
-                if (this.pendingRequests.has(requestId)) {
-                    this.pendingRequests.delete(requestId)
+                if (this.pendingRequests.has('generate')) {
+                    this.pendingRequests.delete('generate')
                     reject(new Error('LLM generation timeout after 30 seconds'))
                 }
             }, 30000)
             
-            this.pendingRequests.set(requestId, { resolve, reject, timeout })
+            this.pendingRequests.set('generate', { resolve, reject, timeout })
             
             // Send generation request to server
             websocketService.send({
                 type: 'generate_strategy',
-                requestId,
                 description
             })
         })

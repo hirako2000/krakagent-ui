@@ -1,6 +1,5 @@
 import { ref, onUnmounted } from 'vue'
 import { websocketService } from '../services/websocket.service'
-import { strategiesService } from '../services/strategies.service'
 import { useToast } from './useToast'
 
 export function useAgentLoop() {
