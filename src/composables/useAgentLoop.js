@@ -62,58 +62,69 @@ export function useAgentLoop() {
   }
 
   const fetchAllExecutionHistory = async (limit = 50) => {
-  console.log('[useAgentLoop] fetchAllExecutionHistory called')
+    console.log('[useAgentLoop] fetchAllExecutionHistory called')
 
-  const strategies = await new Promise((resolve) => {
-    let resolved = false
-    let unsubscribe = null
+    const strategies = await new Promise((resolve) => {
+      let resolved = false
+      let unsubscribe = null
 
-    const handler = (data) => {
-      if (!resolved && data.strategies) {
-        resolved = true
-        if (unsubscribe) unsubscribe()
-        console.log('[useAgentLoop] Strategies received:', data.strategies)
-        resolve(data.strategies || [])
+      const handler = (data) => {
+        if (!resolved && data.strategies) {
+          resolved = true
+          if (unsubscribe) unsubscribe()
+          console.log('[useAgentLoop] Strategies received:', data.strategies)
+          // Extract just the names from the strategy objects
+          const strategyNames = (data.strategies || []).map(s => s.name || s)
+          resolve(strategyNames)
+        }
+      }
+
+      unsubscribe = websocketService.on('strategy_list', handler)
+      websocketService.send({ type: 'list_strategies' })
+
+      setTimeout(() => {
+        if (!resolved) {
+          resolved = true
+          if (unsubscribe) unsubscribe()
+          console.log('[useAgentLoop] Timeout, no strategies received')
+          resolve([])
+        }
+      }, 5000)
+    })
+
+    console.log('[useAgentLoop] Found strategies:', strategies)
+
+    if (strategies.length === 0) {
+      return []
+    }
+
+    const allExecutions = []
+
+    for (const strategyName of strategies) {
+      // Skip invalid strategy names
+      if (!strategyName || typeof strategyName !== 'string' || strategyName === '[object Object]') {
+        console.warn('[useAgentLoop] Skipping invalid strategy name:', strategyName)
+        continue
+      }
+
+      console.log(`[useAgentLoop] Fetching history for: ${strategyName}`)
+      try {
+        await fetchExecutionHistory(strategyName, limit)
+        if (executionHistory.value && executionHistory.value.length > 0) {
+          const executionsWithStrategy = executionHistory.value.map(exec => ({
+            ...exec,
+            strategy_name: strategyName
+          }))
+          allExecutions.push(...executionsWithStrategy)
+        }
+      } catch (error) {
+        console.error(`[useAgentLoop] Failed to fetch history for ${strategyName}:`, error)
       }
     }
 
-    unsubscribe = websocketService.on('strategy_list', handler)
-    websocketService.send({ type: 'list_strategies' })
-
-    setTimeout(() => {
-      if (!resolved) {
-        resolved = true
-        if (unsubscribe) unsubscribe()
-        console.log('[useAgentLoop] Timeout, no strategies received')
-        resolve([])
-      }
-    }, 5000)
-  })
-
-  console.log('[useAgentLoop] Found strategies:', strategies)
-
-  if (strategies.length === 0) {
-    return []
+    console.log('[useAgentLoop] Total executions loaded:', allExecutions.length)
+    return allExecutions
   }
-
-  const allExecutions = []
-
-  for (const strategyName of strategies) {
-    console.log(`[useAgentLoop] Fetching history for: ${strategyName}`)
-    await fetchExecutionHistory(strategyName, limit)
-    if (executionHistory.value && executionHistory.value.length > 0) {
-      // Make sure to set the strategy_name on each execution
-      const executionsWithStrategy = executionHistory.value.map(exec => ({
-        ...exec,
-        strategy_name: strategyName  // This is the key fix
-      }))
-      allExecutions.push(...executionsWithStrategy)
-    }
-  }
-
-  console.log('[useAgentLoop] Total executions loaded:', allExecutions.length)
-  return allExecutions
-}
 
   const fetchExecutionHistory = async (strategyName, limit = 50) => {
     console.log('[useAgentLoop] fetchExecutionHistory called for:', strategyName)
