@@ -319,7 +319,6 @@ const refreshHistory = async () => {
   showAllHistory.value = false
   try {
     trades.value = await executionService.refreshTrades()
-    showToast('History Refreshed', `Loaded ${trades.value.length} trades`, 'success')
   } catch (error) {
     console.error('Failed to refresh trades:', error)
     showToast('Error', 'Failed to refresh trade history', 'error')
@@ -335,7 +334,6 @@ const refreshOrders = async () => {
   showAllOrders.value = false
   try {
     orders.value = await executionService.refreshOpenOrders()
-    showToast('Orders Refreshed', `${orders.value.length} open orders`, 'success')
   } catch (error) {
     console.error('Failed to refresh orders:', error)
     showToast('Error', 'Failed to refresh open orders', 'error')
