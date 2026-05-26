@@ -9,7 +9,15 @@
 - Chart.js
 - rsbuild
 
+## Prerequisites
+
+- nodejs
+- [krakagent-server](https://github.com/hirako2000/krakagent-server)
+
 ## Quick Start
+
+Also the backend piece of this system must be running
+
 
 ```bash
 pnpm install
@@ -28,5 +36,4 @@ pnpm dev
 
 ## Backend
 
-Expected WebSocket server.
-See [krakagent-server].
+For the server. See [krakagent-server](https://github.com/hirako2000/krakagent-server).
