@@ -20,3 +20,11 @@ export const liveSvg = `
 	<path fill="currentColor" d="M3.051 3.05a.5.5 0 0 1 .707.707a6 6 0 0 0 0 8.485a.501.501 0 0 1-.707.708a7 7 0 0 1 0-9.9m9.193 0a.5.5 0 0 1 .707 0a7 7 0 0 1 0 9.9a.5.5 0 0 1-.707-.708a6 6 0 0 0 0-8.485a.5.5 0 0 1 0-.707M4.819 4.818a.5.5 0 1 1 .707.707a3.5 3.5 0 0 0 0 4.95a.5.5 0 0 1-.707.707a4.5 4.5 0 0 1 0-6.364m5.656 0a.5.5 0 0 1 .707 0a4.5 4.5 0 0 1 0 6.364a.5.5 0 0 1-.707-.707a3.5 3.5 0 0 0 0-4.95a.5.5 0 0 1 0-.707M8 7a1 1 0 1 1 0 2a1 1 0 0 1 0-2" />
 </svg>
 `
+
+export const octopusSvg = `
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 12">
+	<path d="M0 0h12v12H0z" fill="none" />
+	<path fill="currentColor" d="M4 11H3v1h1Zm0 0h1V8h1v3h1V8h1V7H3v1h1Zm-4 0h2v-1H0Zm2-1h1V8H2Zm5 2h1v-1H7ZM2 7h1V2H2Zm6 3h1V8H8Zm1 1h2v-1H9ZM4 6h1V4H4Zm2 0h1V4H6ZM3 2h5V1H3Zm5 5h1V2H8Zm0 0" />
+</svg>
+
+`

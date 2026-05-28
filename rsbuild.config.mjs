@@ -29,6 +29,16 @@ export default defineConfig({
         },
         cleanDistPath: true,
     },
+    output: {
+            cleanDistPath: true, // Cleans the output directory before each build
+            copy: [
+                // Copy assets 
+                {
+                    from: path.resolve(__dirname, './src/assets/'),
+                    to: path.resolve(__dirname, './dist/assets/'),
+                },
+            ],
+        },
     plugins: [
         pluginVue()
     ],

@@ -22,7 +22,7 @@
       
       <!-- Portfolio Value -->
       <div>
-        <span class="text-slate-400 text-sm block tracking-wide uppercase font-mono text-right">Portfolio Value</span>
+        <span class="text-slate-400 text-xs block tracking-wide uppercase font-mono text-right">Portfolio Value</span>
         <div class="mt-1 text-right">
           <span class="text-lg font-bold font-mono text-emerald-400">
             ${{ formatNumber(currentValue) }} <span class="text-xs text-slate-500 font-normal">USD</span>
@@ -32,7 +32,7 @@
       
       <!-- Total Net Return (PnL) -->
       <div>
-        <span class="text-slate-400 text-sm block tracking-wide uppercase font-mono">Total Net Return (PnL)</span>
+        <span class="text-slate-400 text-xs block tracking-wide uppercase font-mono">Total Net Return (PnL)</span>
         <div class="mt-1">
           <span :class="['text-lg font-bold font-mono', pnlValue >= 0 ? 'text-emerald-400' : 'text-rose-400']">
             {{ formatPnL(pnlValue) }} ({{ pnlPercent >= 0 ? '+' : '' }}{{ pnlPercent.toFixed(2) }}%)

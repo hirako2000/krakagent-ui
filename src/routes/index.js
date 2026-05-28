@@ -2,6 +2,7 @@ import { createRouter, createWebHashHistory } from 'vue-router'
 import Dashboard from '../views/Dashboard.vue'
 import Strategies from '../views/Strategies.vue'
 import ExecutionLog from '../views/ExecutionLog.vue'
+import PortfolioView from '@/views/PortfolioView.vue'
 import Settings from '../views/Settings.vue'
 
 const routes = [
@@ -19,6 +20,11 @@ const routes = [
     path: '/executions',
     name: 'ExecutionLog',
     component: ExecutionLog
+  },
+  {
+    path: '/portfolio',
+    name: 'Portfolio',
+    component: PortfolioView
   },
   {
     path: '/settings',

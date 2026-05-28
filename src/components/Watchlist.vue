@@ -29,8 +29,8 @@
       <div v-else class="space-y-3">
         <div v-for="asset in assets" :key="asset.pair" class="flex justify-between items-center p-2 rounded bg-slate-950/40 border border-slate-800/60 hover:border-slate-700 transition-colors">
           <div class="flex items-center space-x-2">
-            <div :class="['w-7 h-7 rounded flex items-center justify-center font-bold font-mono text-xs', asset.iconBg]">
-              {{ asset.symbol }}
+            <div class="w-7 h-7 flex items-center justify-center font-bold font-mono text-xs">
+              <img :src="formatIconSrc(asset.ticker)"/>
             </div>
             <div>
               <div class="text-sm font-semibold text-slate-100">{{ asset.pair }}</div>
@@ -46,7 +46,7 @@
             </div>
             <div v-else>
               <div class="text-sm font-bold font-mono text-white">${{ asset.price }}</div>
-              <div :class="['text-[10px] font-mono font-medium', asset.change >= 0 ? 'text-emerald-400' : 'text-rose-400']">
+              <div v-if="false" :class="['text-[10px] font-mono font-medium', asset.change >= 0 ? 'text-emerald-400' : 'text-rose-400']">
                 {{ asset.change >= 0 ? '+' : '' }}{{ asset.change }}%
               </div>
             </div>
@@ -71,9 +71,9 @@ import { marketDataService } from '../services/marketData.service'
 
 // Only show BTC, ETH, SOL
 const WATCHLIST_ASSETS = [
-  { pair: 'BTCUSD', symbol: '₿', type: 'Crypto Asset', iconBg: 'bg-amber-500/10 text-amber-500 border border-amber-500/25' },
-  { pair: 'ETHUSD', symbol: 'Ξ', type: 'Crypto Asset', iconBg: 'bg-indigo-500/10 text-indigo-400 border border-indigo-500/25' },
-  { pair: 'SOLUSD', symbol: '◎', type: 'Crypto Asset', iconBg: 'bg-purple-500/10 text-purple-400 border border-purple-500/25' }
+  { ticker: 'btc', pair: 'BTCUSD', symbol: '₿', type: 'Crypto Asset',  iconBg: 'bg-amber-500/10 text-amber-500 border border-amber-500/25' },
+  { ticker: 'eth', pair: 'ETHUSD', symbol: 'Ξ', type: 'Crypto Asset', iconBg: 'bg-indigo-500/10 text-indigo-400 border border-indigo-500/25' },
+  { ticker: 'sol', pair: 'SOLUSD', symbol: '◎', type: 'Crypto Asset', iconBg: 'bg-purple-500/10 text-purple-400 border border-purple-500/25' }
 ]
 
 const assets = ref([])
@@ -83,6 +83,10 @@ let unsubscribePrices = null
 const isConnected = computed(() => {
   return assets.value && assets.value.length > 0 && assets.value[0].price 
 })
+
+const formatIconSrc = (symbol) => {
+  return `/assets/img/cryptoicons/${symbol}.png`
+}
 
 const formatPrice = (price) => {
   if (price === undefined || price === null) return null

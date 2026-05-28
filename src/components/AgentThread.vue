@@ -116,7 +116,7 @@
         </div>
         
         <div v-if="reasoningSteps.length === 0" class="text-center text-slate-500 py-8">
-          <div class="text-4xl mb-2">🤖</div>
+          <div class="h-12 w-12 text-slate-400 mb-3 place-self-center " v-html="octopusSvg"></div>
           <p class="text-sm">No strategy executions yet</p>
           <p class="text-[10px] mt-1">Add a strategy and it will appear here automatically</p>
         </div>
@@ -132,7 +132,7 @@
 import { ref, watch, nextTick } from 'vue'
 import { useAgentLoop } from '../composables/useAgentLoop'
 import AgentThreadHistory from './AgentThreadHistory.vue'
-import { checkedSvg, historySvg, liveSvg } from '@/assets/icons'
+import { checkedSvg, historySvg, liveSvg, octopusSvg } from '@/assets/icons'
 
 const { reasoningSteps, activeStrategies, clearSteps, toggleDetails } = useAgentLoop()
 const threadContainer = ref(null)
