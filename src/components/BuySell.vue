@@ -1,5 +1,5 @@
 <template>
-  <div class="bg-slate-800/50 backdrop-blur-sm rounded-lg border border-slate-700 p-4 md:p-6 h-full">
+  <div class="bg-slate-800/50 backdrop-blur-sm rounded-lg border border-slate-700 p-4 h-full">
     <div class="flex justify-between items-center mb-4">
       <h3 class="text-sm font-semibold text-white uppercase tracking-wider">Quick Trade</h3>
       <span class="text-[10px] text-slate-400 bg-slate-700/50 px-2 py-0.5 rounded font-mono">PAPER MODE</span>

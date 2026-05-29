@@ -37,7 +37,7 @@
         <div v-show="!isLoadingAllocation && allocationData.length > 0">
             <!-- Pie Chart -->
             <div class="flex justify-center">
-                <canvas ref="allocationChartCanvas" style="width: 100%; max-width: 300px; max-height: 280px;"></canvas>
+                <canvas ref="allocationChartCanvas" style=""></canvas>
             </div>
 
             <!-- Custom Legend - Single column with proper wrapping -->
@@ -65,7 +65,7 @@
         </div>
 
         <!-- View Portfolio Button - aligned to bottom -->
-        <div v-if="!isLoadingAllocation && allocationData.length > 0" class="mt-6 pt-4 border-t border-slate-700">
+        <div class="mt-6 pt-4 border-t border-slate-700">
             <router-link to="/portfolio"
                 class="w-full flex items-center justify-center gap-2 px-4 py-2 bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-400 rounded-lg transition-colors text-sm font-medium">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">

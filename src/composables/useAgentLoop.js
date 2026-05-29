@@ -20,6 +20,7 @@ export function useAgentLoop() {
       type: eventType,
       strategy: eventData.strategy,
       description: eventData.description,
+      outcome: eventData.outcome,  // ← Add this line
       status: eventData.status,
       step_index: eventData.step_index,
       total_steps: eventData.total_steps,
@@ -34,7 +35,7 @@ export function useAgentLoop() {
 
     reasoningSteps.value.unshift(step)
 
-    if (reasoningSteps.value.length > 50) {
+    if (reasoningSteps.value.length > 100) {
       reasoningSteps.value.pop()
     }
   }
@@ -188,7 +189,7 @@ export function useAgentLoop() {
 
   const handleStepComplete = (data) => {
     addReasoningStep('step_complete', data)
-    if (data.status === 'error') {
+    if (data.outcome === 'error' || data.status === 'error') {
       show('Step Failed', `${data.description}: ${data.error}`, 'error')
     }
   }

@@ -34,12 +34,19 @@
               </svg>
               <div class="text-2xl">🤖</div>
               <div>
-                <h3 class="text-lg font-bold text-emerald-400">{{ strategyGroup.strategy }}</h3>
+                <h3 class="text-lg font-bold" :class="getStrategyHeaderColor(strategyGroup)">
+                  {{ strategyGroup.strategy }}
+                </h3>
                 <p class="text-[10px] text-slate-500">{{ strategyGroup.executions.length }} execution(s)</p>
               </div>
             </div>
-            <div class="text-xs text-slate-400">
-              {{ strategyGroup.executions.filter(e => e.status === 'success').length }} successful
+            <div class="flex items-center gap-3">
+              <div class="text-xs">
+                <span class="text-emerald-400">{{ strategyGroup.executions.filter(e => e.status === 'success').length }} successful</span>
+                <span v-if="strategyGroup.executions.filter(e => e.status === 'error').length > 0" class="text-rose-400 ml-2">
+                  {{ strategyGroup.executions.filter(e => e.status === 'error').length }} failed
+                </span>
+              </div>
             </div>
           </div>
 
@@ -78,46 +85,11 @@
                 </div>
               </div>
 
-              <!-- Execution Steps -->
+              <!-- Execution Steps - Now using AgentExecution component -->
               <div v-if="isExecutionExpanded(execution.execution_id)"
                 class="p-3 space-y-2 bg-slate-950/50 border-t border-slate-800">
                 <div class="text-[10px] text-slate-500 font-mono mb-2">Execution Steps:</div>
-
-                <div v-for="(event, idx) in execution.events" :key="`${execution.execution_id}-${idx}`"
-                  class="border-l-2 pl-4 py-2 transition-all duration-300"
-                  :class="event.status === 'error' ? 'border-rose-500' : 'border-slate-600'">
-                  <div class="flex items-center justify-between mb-2">
-                    <div class="flex items-center gap-2">
-                      <span class="font-mono font-semibold uppercase text-[10px]" :class="getEventTitleColor(event)">
-                        {{ getEventTitle(event) }}
-                      </span>
-                      <span class="text-[9px] text-slate-600 font-mono bg-slate-900 px-1.5 py-0.5 rounded">
-                        {{ event.strategy || execution.strategy_name }}
-                      </span>
-                    </div>
-                    <span class="text-[10px] text-slate-500 font-mono">{{ formatTime(event.timestamp) }}</span>
-                  </div>
-
-                  <div class="space-y-1" v-html="formatContent(event)"></div>
-
-                  <!-- Raw data toggle -->
-                  <div class="mt-2">
-                    <button @click.stop="toggleEventRawData(execution.execution_id, idx)"
-                      class="text-[10px] text-slate-500 hover:text-slate-300 transition-colors cursor-pointer flex items-center gap-1">
-                      <svg v-if="!isEventRawDataVisible(execution.execution_id, idx)" class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
-                      </svg>
-                      <svg v-else class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7" />
-                      </svg>
-                      <span>{{ isEventRawDataVisible(execution.execution_id, idx) ? 'Hide details' : 'Show details' }}</span>
-                    </button>
-
-                    <div v-if="isEventRawDataVisible(execution.execution_id, idx)" class="mt-2">
-                      <pre class="text-[9px] bg-slate-900 p-2 rounded overflow-auto max-h-48 font-mono text-slate-400">{{ JSON.stringify(event, null, 2) }}</pre>
-                    </div>
-                  </div>
-                </div>
+                <AgentExecution :steps="execution.events" />
               </div>
             </div>
           </div>
@@ -137,7 +109,8 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useAgentLoop } from '../composables/useAgentLoop'
-import { historySvg, checkedSvg } from '@/assets/icons'
+import AgentExecution from './AgentExecution.vue'
+import { historySvg } from '@/assets/icons'
 
 const {
   isLoadingHistory: composableIsLoading,
@@ -148,7 +121,6 @@ const historyContainer = ref(null)
 const allHistoryExecutions = ref([])
 const expandedStrategies = ref(new Set())
 const expandedExecutions = ref(new Set())
-const eventRawDataVisible = ref(new Map())
 const localIsLoading = ref(false)
 
 // Combined loading state
@@ -161,16 +133,6 @@ const toggleExecutionDetails = (executionId) => {
   } else {
     expandedExecutions.value.add(executionId)
   }
-}
-
-const isEventRawDataVisible = (executionId, eventIndex) => {
-  const key = `${executionId}-${eventIndex}`
-  return eventRawDataVisible.value.get(key) || false
-}
-
-const toggleEventRawData = (executionId, eventIndex) => {
-  const key = `${executionId}-${eventIndex}`
-  eventRawDataVisible.value.set(key, !eventRawDataVisible.value.get(key))
 }
 
 const groupedExecutions = computed(() => {
@@ -232,63 +194,19 @@ const formatDate = (isoString) => {
   return new Date(isoString).toLocaleString()
 }
 
-const formatTime = (isoString) => {
-  if (!isoString) return ''
-  return new Date(isoString).toLocaleTimeString()
-}
-
-const getEventTitle = (event) => {
-  if (event.type === 'strategy_start') return 'STRATEGY START'
-  if (event.type === 'strategy_complete') return 'COMPLETE'
-  if (event.type === 'step_complete') return `STEP ${event.step_index}/${event.total_steps}`
-  return 'AGENT EVENT'
-}
-
-const getEventTitleColor = (event) => {
-  if (event.type === 'strategy_start') return 'text-indigo-400'
-  if (event.type === 'strategy_complete') return 'text-emerald-400'
-  if (event.status === 'error') return 'text-rose-400'
-  return 'text-slate-400'
-}
-
-const getBorderColor = (event) => {
-  if (event.status === 'error') return 'border-rose-500'
-  if (event.type === 'strategy_start') return 'border-indigo-500'
-  if (event.type === 'strategy_complete') return 'border-emerald-500'
-  return 'border-slate-600'
-}
-
-const getTextColor = (event) => {
-  if (event.status === 'error') return 'text-rose-400'
-  if (event.type === 'strategy_start') return 'text-indigo-400'
-  if (event.type === 'strategy_complete') return 'text-emerald-400'
-  return 'text-slate-400'
-}
-
-const formatContent = (event) => {
-  if (event.type === 'strategy_start') {
-    return `<div class="text-emerald-400">▶️ ${event.description || 'No description'}</div>
-            <div class="text-slate-500 text-[10px]">Schedule: ${event.schedule || 'N/A'}</div>`
+const getStrategyHeaderColor = (strategyGroup) => {
+  // If the latest execution failed, show error color
+  const latestExecution = strategyGroup.executions[0]
+  if (latestExecution && latestExecution.status === 'error') {
+    return 'text-rose-400'
   }
-  
-  if (event.type === 'step_complete') {
-    if (event.status === 'success') {
-      return `<div class="text-slate-300 inline-flex align-center">
-              <span class="h-4 w-4 text-green-300 mr-1">${checkedSvg}</span>
-              ${event.description || 'Step completed'}
-              <span class="text-slate-500 ml-2"> ${event.duration_ms ? '(' + event.duration_ms + 'ms)' : ''}</span></div>`
-    } else {
-      return `<div class="text-rose-400">❌ ${event.description || 'Step failed'}
-              <div class="text-rose-400 text-[11px] mt-1">⚠️ Error: ${event.error}</div></div>`
-    }
+  // If all executions succeeded, show success color
+  const allSuccess = strategyGroup.executions.every(e => e.status === 'success')
+  if (allSuccess) {
+    return 'text-emerald-400'
   }
-  
-  if (event.type === 'strategy_complete') {
-    return `<div class="text-emerald-400">🏁 Strategy completed successfully</div>
-            <div class="text-slate-500 text-[10px]">Total duration: ${event.total_duration_ms || event.duration_ms}ms</div>`
-  }
-  
-  return `<div class="text-slate-400">Unknown event type: ${event.type}</div>`
+  // Mixed or default
+  return 'text-emerald-400'
 }
 
 onMounted(() => {

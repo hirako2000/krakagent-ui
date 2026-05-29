@@ -3,7 +3,7 @@
     <!-- Skeleton Loading State -->
     <div v-if="isLoading" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-4">
       <div v-for="i in 3" :key="i">
-        <div class="w-24 h-4 bg-slate-800/50 rounded animate-pulse mb-2"></div>
+        <div class="w-24 h-4 bg-slate-800/50 rounded animate-pulse mb-3"></div>
         <div class="w-32 h-6 bg-slate-800/50 rounded animate-pulse"></div>
       </div>
     </div>
