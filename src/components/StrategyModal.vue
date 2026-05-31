@@ -28,10 +28,10 @@
         </select>
         
         <div class="flex gap-3">
-          <button @click="createStrategy" class="flex-1 px-4 py-2 bg-gradient-to-r from-blue-500 to-purple-600 rounded-lg text-white text-sm font-medium hover:shadow-lg transition-all">
+          <button @click="createStrategy" class="flex-1 px-4 py-2 cursor-pointer bg-gradient-to-r from-blue-500 to-purple-600 rounded-lg text-white text-sm font-medium hover:shadow-lg transition-all">
             Create Strategy
           </button>
-          <button @click="$emit('close')" class="flex-1 px-4 py-2 bg-slate-700 rounded-lg text-white text-sm font-medium hover:bg-slate-600 transition-colors">
+          <button @click="$emit('close')" class="flex-1 px-4 py-2 cursor-pointer bg-slate-700 rounded-lg text-white text-sm font-medium hover:bg-slate-600 transition-colors">
             Cancel
           </button>
         </div>

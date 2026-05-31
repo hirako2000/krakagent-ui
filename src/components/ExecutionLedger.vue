@@ -224,7 +224,7 @@
                   <td class="p-3 text-right">
                     <button 
                       @click="cancelOrder(order.id)"
-                      class="text-rose-400 hover:text-rose-300 text-xs font-mono transition-colors"
+                      class="cursor-pointer text-rose-400 hover:text-rose-300 text-xs font-mono transition-colors"
                       :disabled="isCancelling"
                     >
                       Cancel

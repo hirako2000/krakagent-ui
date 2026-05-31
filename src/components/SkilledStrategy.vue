@@ -27,7 +27,7 @@
           v-for="skill in selectedCategory.skills"
           :key="skill.id"
           @click="selectSkill(skill)"
-          class="text-left p-4 bg-slate-800/50 hover:bg-slate-800 rounded-lg border border-slate-700 transition-all"
+          class="text-left p-4 cursor-pointer bg-slate-800/50 hover:bg-slate-800 rounded-lg border border-slate-700 transition-all"
         >
           <div class="text-sm font-semibold text-white">{{ skill.name }}</div>
           <div class="text-xs text-slate-400 mt-1">{{ skill.description }}</div>
@@ -51,11 +51,14 @@
 
 <script setup>
 import { ref, markRaw } from 'vue'
-import EqualWeightRebalancer from '../skills/rebalancing/EqualWeightRebalancer.vue'
-import FixedRatioRebalancer from '../skills/rebalancing/FixedRatioRebalancer.vue'
-import TimeBasedDCA from '../skills/dca/TimeBasedDCA.vue'
-import MovingAverageDCA from '../skills/dca/MovingAverageDCA.vue'
-import { rebalancingSvg, dcaSvg, gridSvg, shieldSvg } from '../assets/icons'
+import EqualWeightRebalancer from '@/skills/rebalancing/EqualWeightRebalancer.vue'
+import FixedRatioRebalancer from '@/skills/rebalancing/FixedRatioRebalancer.vue'
+import TimeBasedDCA from '@/skills/dca/TimeBasedDCA.vue'
+import MovingAverageDCA from '@/skills/dca/MovingAverageDCA.vue'
+import Grid from '@/skills/grid/Grid.vue'
+import StopLoss from '@/skills/risk/StopLoss.vue'
+
+import { rebalancingSvg, dcaSvg, gridSvg, shieldSvg } from '@/assets/icons'
 
 const emit = defineEmits(['strategy-generated'])
 
@@ -86,14 +89,18 @@ const categories = ref([
     name: 'Grid Trading',
     description: 'Limit orders at price levels',
     icon: gridSvg,
-    skills: []
+    skills: [
+        { id: 'simple_grid', name: 'Simple Grid', description: 'A multi level grid strategy to profit from market fluctuations', component: markRaw(Grid) },
+    ]
   },
   {
     id: 'risk',
     name: 'Risk Management',
-    description: 'Stop losses and take profits',
+    description: 'Protect your portfolio',
     icon: shieldSvg,
-    skills: []
+    skills: [
+      { id: 'stop_loss', name: 'Stop Loss', description: 'Sell when price drops below threshold', component: markRaw(StopLoss) }
+    ]
   }
 ])
 

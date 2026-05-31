@@ -252,7 +252,7 @@
             <button 
               @click="saveEdit"
               :disabled="isSaving"
-              class="flex-1 px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              class="flex-1 px-4 py-2 cursor-pointer bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <span v-if="isSaving" class="flex items-center justify-center gap-2">
                 <svg class="w-4 h-4 animate-spin" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -265,7 +265,7 @@
             </button>
             <button 
               @click="closeEditModal"
-              class="flex-1 px-4 py-2 bg-slate-700 hover:bg-slate-600 text-white rounded-lg text-sm font-medium transition-colors"
+              class="flex-1 px-4 py-2 cursor-pointer bg-slate-700 hover:bg-slate-600 text-white rounded-lg text-sm font-medium transition-colors"
             >
               Cancel
             </button>
