@@ -34,7 +34,7 @@
       <div>
         <span class="text-slate-400 text-xs block tracking-wide uppercase font-mono">Total Net Return (PnL)</span>
         <div class="mt-1">
-          <span :class="['text-lg font-bold font-mono', pnlValue >= 0 ? 'text-emerald-400' : 'text-rose-400']">
+          <span :class="['text-sm font-bold font-mono', pnlValue >= 0 ? 'text-emerald-400' : 'text-rose-400']">
             {{ formatPnL(pnlValue) }} ({{ pnlPercent >= 0 ? '+' : '' }}{{ pnlPercent.toFixed(2) }}%)
           </span>
         </div>

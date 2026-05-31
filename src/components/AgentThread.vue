@@ -52,7 +52,7 @@
         <AgentExecution :steps="reasoningSteps" />
         
         <div v-if="reasoningSteps.length === 0" class="text-center text-slate-500 py-8">
-          <div class="h-12 w-12 text-slate-400 mb-3 place-self-center" v-html="octopusSvg"></div>
+          <div class="h-8 w-8 text-slate-400 mb-3 place-self-center" v-html="octopusSvg"></div>
           <p class="text-sm">No strategy executions yet</p>
           <p class="text-[10px] mt-1">Add a strategy and it will appear here automatically</p>
         </div>
