@@ -180,7 +180,7 @@ export function useAgentLoop() {
   const handleStrategyStart = (data) => {
     activeStrategies.value.add(data.strategy)
     addReasoningStep('strategy_start', data)
-    show('Strategy Started', `"${data.strategy}" is now running`, 'info')
+   // show('Strategy Started', `"${data.strategy}" is now running`, 'info')
   }
 
   const handleStepStart = (data) => {
@@ -228,7 +228,6 @@ export function useAgentLoop() {
 
   const clearSteps = () => {
     reasoningSteps.value = []
-    show('Log Cleared', 'Reasoning thread cleared', 'info')
   }
 
   registerEventListeners()

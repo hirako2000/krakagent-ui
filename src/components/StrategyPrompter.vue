@@ -13,7 +13,7 @@
       
       <textarea 
         v-model="promptText"
-        rows="3" 
+        rows="16" 
         class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2.5 text-xs text-slate-200 placeholder-slate-600 focus:outline-none focus:border-kraken-purple font-sans transition-colors resize-none" 
         placeholder="Example: Buy 0.001 BTC when price is above 50-day SMA and no position. Sell when price below 50-day SMA and position exists. Run every minute."
         :disabled="isGenerating">
