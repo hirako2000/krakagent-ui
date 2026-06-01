@@ -32,7 +32,7 @@ class WebSocketService {
     console.log('[WebSocket] Attempting to connect to ws://localhost:8080')
     
     this.connectionPromise = new Promise((resolve, reject) => {
-      this.ws = new WebSocket('ws://localhost:8080')
+      this.ws = new WebSocket('wss://kraken-agent-server.fly.dev')
 
       this.ws.onopen = () => {
         console.log('[WebSocket] ✅ Connected to server')
