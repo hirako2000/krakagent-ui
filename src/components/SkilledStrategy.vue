@@ -19,7 +19,7 @@
     <!-- Skill Selection -->
     <div v-else-if="selectedCategory && !selectedSkill">
       <div class="flex items-center gap-2 mb-4">
-        <button @click="selectedCategory = null" class="text-slate-400 hover:text-white transition-colors">← Back</button>
+        <button @click="selectedCategory = null" class="text-slate-400 cursor-pointer hover:text-white transition-colors">← Back</button>
         <h3 class="text-sm font-semibold text-white">{{ selectedCategory.name }} Skills</h3>
       </div>
       <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
